@@ -47,26 +47,20 @@ export function voteStatusAt(
   return "closed";
 }
 
-/**
- * Pemenang voting tempat:
- * - pemenang yang sudah ditetapkan admin selalu dipakai;
- * - selama voting berjalan belum ada pemenang;
- * - setelah batas voting, suara terbanyak menang otomatis;
- * - bila seri, admin harus memilih (fungsi mengembalikan null).
- * Voting lama dengan satu tempat otomatis memakai tempat itu.
- */
-export function resolveVoteWinner(
-  now: Date,
-  voteDeadline: Date | string,
-  optionIds: string[],
-  ballotOptionIds: string[],
-  storedWinnerId?: string | null,
-): string | null {
-  if (storedWinnerId && optionIds.includes(storedWinnerId)) return storedWinnerId;
-  if (now.getTime() < new Date(voteDeadline).getTime()) return null;
-  if (optionIds.length === 0) return null;
-  if (optionIds.length === 1) return optionIds[0];
+export interface VoteTally {
+  /** Suara terbanyak pada putaran ini. */
+  max: number;
+  /** Tempat yang memperoleh suara terbanyak (bisa lebih dari satu bila seri). */
+  leaders: string[];
+  /** Jumlah suara per tempat, hanya untuk tempat yang masih aktif. */
+  counts: Map<string, number>;
+}
 
+/**
+ * Hitung suara pada satu putaran. Hanya tempat aktif (belum tersingkir) yang
+ * dihitung; suara untuk tempat lain diabaikan.
+ */
+export function tallyVotes(optionIds: string[], ballotOptionIds: string[]): VoteTally {
   const counts = new Map<string, number>();
   for (const optionId of ballotOptionIds) {
     if (!optionIds.includes(optionId)) continue;
@@ -85,6 +79,32 @@ export function resolveVoteWinner(
     }
   }
 
+  return { max, leaders, counts };
+}
+
+/**
+ * Pemenang voting tempat:
+ * - pemenang yang sudah ditetapkan selalu dipakai;
+ * - selama voting berjalan belum ada pemenang;
+ * - setelah batas voting, suara terbanyak menang otomatis;
+ * - bila seri, fungsi mengembalikan null sehingga voting diulang dengan
+ *   hanya tempat yang seri.
+ * `optionIds` harus berisi tempat yang masih aktif pada putaran berjalan.
+ * Voting lama dengan satu tempat otomatis memakai tempat itu.
+ */
+export function resolveVoteWinner(
+  now: Date,
+  voteDeadline: Date | string,
+  optionIds: string[],
+  ballotOptionIds: string[],
+  storedWinnerId?: string | null,
+): string | null {
+  if (storedWinnerId && optionIds.includes(storedWinnerId)) return storedWinnerId;
+  if (now.getTime() < new Date(voteDeadline).getTime()) return null;
+  if (optionIds.length === 0) return null;
+  if (optionIds.length === 1) return optionIds[0];
+
+  const { max, leaders } = tallyVotes(optionIds, ballotOptionIds);
   if (max === 0) return null;
   return leaders.length === 1 ? leaders[0] : null;
 }

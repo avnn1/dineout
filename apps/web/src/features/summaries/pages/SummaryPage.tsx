@@ -1,18 +1,12 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ArrowLeft, ArrowRight, Bot, ListChecks, Receipt, Sparkles } from "lucide-react";
+import { ArrowLeft, ArrowRight, ListChecks, Receipt } from "lucide-react";
 import type { OrderSummary, SummaryItemInput } from "@dineout/shared";
 import { ITEM_TYPE_LABEL } from "@dineout/shared";
 import { useVote } from "../../votes/queries";
 import { useVoteOrders } from "../../votes/queries";
-import {
-  useAiSort,
-  useSaveAiSummary,
-  useSaveManualSummary,
-  useSummaries,
-} from "../queries";
+import { useSaveManualSummary, useSummaries } from "../queries";
 import { useVoteBills } from "../../bills/queries";
-import { useAuth } from "../../auth/use-auth";
 import { Button } from "../../../components/ui/button";
 import { Badge } from "../../../components/ui/badge";
 import { Card, CardBody, CardHeader, CardTitle } from "../../../components/ui/card";
@@ -21,17 +15,13 @@ import { FormError } from "../../../components/ui/form";
 import { toast } from "../../../lib/store";
 import { errorMessage } from "../../../lib/api";
 import { formatDate } from "../../../lib/utils";
-import { SummaryEditor, aggregateOrders } from "../components/SummaryEditor";
+import { SummaryEditor, aggregateOrders, type AggregatedItem } from "../components/SummaryEditor";
 import { OrdersPanel } from "../../votes/components/OrdersPanel";
 
-type EditorState =
-  | { mode: "manual"; items: ReturnType<typeof aggregateOrders> }
-  | { mode: "ai"; items: Array<{ itemType: "food" | "drink"; name: string; totalQty: number }>; aiRaw: string }
-  | null;
+type EditorState = AggregatedItem[] | null;
 
 export function SummaryPage() {
   const { voteId } = useParams<{ voteId: string }>();
-  const { me } = useAuth();
   const voteQuery = useVote(voteId);
   const canView = voteQuery.data?.role === "admin" || voteQuery.data?.role === "mod";
   const ordersQuery = useVoteOrders(voteId, canView);
@@ -39,8 +29,6 @@ export function SummaryPage() {
   const billsQuery = useVoteBills(voteId, canView);
 
   const manual = useSaveManualSummary(voteId ?? "");
-  const ai = useAiSort(voteId ?? "");
-  const saveAi = useSaveAiSummary(voteId ?? "");
 
   const [editor, setEditor] = useState<EditorState>(null);
   const [error, setError] = useState<string | null>(null);
@@ -73,42 +61,18 @@ export function SummaryPage() {
       setError("Data pesanan belum siap. Coba lagi sebentar.");
       return;
     }
-    setEditor({ mode: "manual", items: aggregateOrders(ordersQuery.data.orders) });
-  };
-
-  const startAi = () => {
-    setError(null);
-    ai.mutate(undefined, {
-      onSuccess: (data) => {
-        setEditor({ mode: "ai", items: data.items, aiRaw: data.aiRaw });
-        toast("Hasil AI siap direview", { description: "Periksa dan edit sebelum disimpan." });
-      },
-      onError: (err) => setError(errorMessage(err)),
-    });
+    setEditor(aggregateOrders(ordersQuery.data.orders));
   };
 
   const handleSave = (items: SummaryItemInput[]) => {
     if (!editor) return;
-    if (editor.mode === "manual") {
-      manual.mutate(items, {
-        onSuccess: () => {
-          toast("Rekap manual disimpan", { variant: "success" });
-          setEditor(null);
-        },
-        onError: (err) => setError(errorMessage(err)),
-      });
-    } else {
-      saveAi.mutate(
-        { items, aiRaw: editor.aiRaw },
-        {
-          onSuccess: () => {
-            toast("Rekap AI disimpan", { variant: "success" });
-            setEditor(null);
-          },
-          onError: (err) => setError(errorMessage(err)),
-        },
-      );
-    }
+    manual.mutate(items, {
+      onSuccess: () => {
+        toast("Rekap disimpan", { variant: "success" });
+        setEditor(null);
+      },
+      onError: (err) => setError(errorMessage(err)),
+    });
   };
 
   return (
@@ -166,45 +130,22 @@ export function SummaryPage() {
               <Button variant="outline" size="sm" onClick={startManual} disabled={Boolean(editor)}>
                 <ListChecks className="h-3.5 w-3.5" /> Sortir manual
               </Button>
-              <Button
-                size="sm"
-                onClick={startAi}
-                loading={ai.isPending}
-                disabled={Boolean(editor) || !isAdmin}
-                title={!isAdmin ? "Hanya admin" : undefined}
-              >
-                <Bot className="h-3.5 w-3.5" /> Sortir dengan AI
-              </Button>
             </div>
           </CardHeader>
           <CardBody className="space-y-3">
-            {isAdmin && !me?.hasGeminiKey ? (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-muted/40 px-3 py-2">
-                <p className="text-[13px] text-muted-foreground">
-                  Gemini API key belum diisi. Isi dulu di Pengaturan untuk memakai sortir AI.
-                </p>
-                <Link to="/profile">
-                  <Button size="sm" variant="secondary">
-                    <Sparkles className="h-3.5 w-3.5" /> Pengaturan
-                  </Button>
-                </Link>
-              </div>
-            ) : null}
-
             <FormError>{error}</FormError>
 
             {editor ? (
               <SummaryEditor
-                key={editor.mode}
-                initialItems={editor.items}
-                saving={manual.isPending || saveAi.isPending}
-                saveLabel={editor.mode === "ai" ? "Simpan hasil AI" : "Simpan rekap"}
+                initialItems={editor}
+                saving={manual.isPending}
+                saveLabel="Simpan rekap"
                 onCancel={() => setEditor(null)}
                 onSave={handleSave}
               />
             ) : (
               <p className="text-[13px] text-muted-foreground">
-                Pilih cara sortir. Hasil manual dan hasil AI bisa diedit sebelum disimpan.
+                Klik Sortir manual untuk mulai menggabungkan pesanan.
               </p>
             )}
           </CardBody>
@@ -225,7 +166,7 @@ export function SummaryPage() {
             <EmptyState
               icon={<Receipt className="h-5 w-5" />}
               title="Belum ada rekap"
-              description="Buat rekap manual atau dengan AI setelah voting selesai."
+              description="Buat rekap manual setelah voting selesai."
             />
           ) : (
             <div className="space-y-2.5">
@@ -287,9 +228,7 @@ function SummaryCard({
     <div className="rounded-md border border-border p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <Badge variant={summary.source === "gemini" ? "primary" : "neutral"}>
-            {summary.source === "gemini" ? "AI" : "Manual"}
-          </Badge>
+          <Badge variant="neutral">Manual</Badge>
           <span className="text-2xs text-muted-foreground">
             {formatDate(summary.createdAt)}
             {summary.createdByName ? ` · ${summary.createdByName}` : ""}

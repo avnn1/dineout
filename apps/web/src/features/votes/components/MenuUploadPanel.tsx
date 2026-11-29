@@ -10,7 +10,6 @@ import { useUploadVoteMenu } from "../queries";
 
 export function MenuUploadPanel({ vote }: { vote: VoteSummary }) {
   const upload = useUploadVoteMenu(vote.id);
-  const [winnerOptionId, setWinnerOptionId] = useState(vote.winnerOptionId ?? "");
   const [menuText, setMenuText] = useState("");
   const [orderDeadline, setOrderDeadline] = useState(defaultOrderDeadline());
   const [imageFile, setImageFile] = useState<File | null>(null);
@@ -28,14 +27,11 @@ export function MenuUploadPanel({ vote }: { vote: VoteSummary }) {
   }, [imageFile]);
 
   const winner = vote.options.find((option) => option.id === vote.winnerOptionId);
-  const needsChoice = !vote.winnerOptionId;
-  const tied = Math.max(0, ...vote.options.map((option) => option.voteCount));
-  const leaders = vote.options.filter((option) => option.voteCount === tied && tied > 0);
 
   const submit = () => {
     setError(null);
-    if (!winnerOptionId) {
-      setError("Pilih tempat pemenang terlebih dahulu");
+    if (!vote.winnerOptionId) {
+      setError("Voting belum punya pemenang. Buka putaran voting ulang terlebih dahulu");
       return;
     }
     if (!menuText.trim() && !imageFile) {
@@ -50,7 +46,6 @@ export function MenuUploadPanel({ vote }: { vote: VoteSummary }) {
       {
         menuText,
         orderDeadline: fromJakartaInput(orderDeadline),
-        winnerOptionId: needsChoice ? winnerOptionId : undefined,
         menuImage: imageFile,
       },
       { onError: (err) => setError(errorMessage(err)) },
@@ -64,8 +59,8 @@ export function MenuUploadPanel({ vote }: { vote: VoteSummary }) {
           <Utensils className="h-4 w-4 text-primary" /> Unggah menu & buka pesanan
         </CardTitle>
         <p className="mt-0.5 text-[13px] text-muted-foreground">
-          Voting selesai {formatDate(vote.voteDeadline)}. Tentukan pemenang bila seri, lalu unggah
-          menu tempat terpilih agar anggota bisa mengisi pesanan.
+          Voting selesai {formatDate(vote.voteDeadline)}. Unggah menu tempat pemenang agar anggota
+          bisa mengisi pesanan.
         </p>
       </CardHeader>
       <CardBody className="space-y-3.5">
@@ -73,36 +68,13 @@ export function MenuUploadPanel({ vote }: { vote: VoteSummary }) {
           <div className="flex items-center gap-2 rounded-md border border-success/30 bg-success/5 px-3 py-2 text-[13px]">
             <Trophy className="h-4 w-4 text-success" />
             <span>
-              Pemenang: <strong>{winner.name}</strong>
+              Pemenang: <strong>{winner.name}</strong> ·{" "}
+              <span className="nums">{winner.voteCount} suara</span>
             </span>
           </div>
         ) : (
-          <div className="space-y-2">
-            <div className="rounded-md border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-[13px] text-amber-800">
-              {vote.totalVotes === 0
-                ? "Belum ada suara. Pilih tempat pemenang terlebih dahulu."
-                : `Suara seri${
-                    leaders.length > 0
-                      ? `: ${leaders
-                          .map((option) => `${option.name} (${option.voteCount})`)
-                          .join(", ")}`
-                      : ""
-                  }. Admin perlu memilih pemenang.`}
-            </div>
-            <Field label="Tempat pemenang">
-              <select
-                className="h-10 w-full rounded-md border border-input bg-card px-3 text-sm text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/15"
-                value={winnerOptionId}
-                onChange={(event) => setWinnerOptionId(event.target.value)}
-              >
-                <option value="">Pilih tempat…</option>
-                {vote.options.map((option) => (
-                  <option key={option.id} value={option.id}>
-                    {option.name} · {option.voteCount} suara
-                  </option>
-                ))}
-              </select>
-            </Field>
+          <div className="rounded-md border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-[13px] text-amber-800">
+            Voting belum punya pemenang. Buka putaran voting ulang bila suara masih seri.
           </div>
         )}
 
@@ -160,7 +132,12 @@ export function MenuUploadPanel({ vote }: { vote: VoteSummary }) {
         <FormError>{error}</FormError>
 
         <div className="flex justify-end">
-          <Button type="button" onClick={submit} loading={upload.isPending}>
+          <Button
+            type="button"
+            onClick={submit}
+            loading={upload.isPending}
+            disabled={!vote.winnerOptionId}
+          >
             Simpan menu & buka pesanan
           </Button>
         </div>

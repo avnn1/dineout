@@ -54,15 +54,6 @@ export const updateProfileSchema = z.object({
 });
 export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
 
-export const geminiKeySchema = z.object({
-  apiKey: z
-    .string()
-    .trim()
-    .min(20, "API key terlalu pendek")
-    .max(200, "API key terlalu panjang"),
-});
-export type GeminiKeyInput = z.infer<typeof geminiKeySchema>;
-
 export const groupNameSchema = z
   .string()
   .trim()
@@ -180,9 +171,13 @@ export const uploadVoteMenuSchema = z.object({
     .optional()
     .or(z.literal("")),
   orderDeadline: isoDate,
-  winnerOptionId: z.string().trim().min(1).optional(),
 });
 export type UploadVoteMenuInput = z.infer<typeof uploadVoteMenuSchema>;
+
+export const startRunoffSchema = z.object({
+  voteDeadline: isoDate,
+});
+export type StartRunoffInput = z.infer<typeof startRunoffSchema>;
 
 export const itemTypeSchema = z.enum(["food", "drink"]);
 
@@ -221,32 +216,6 @@ export const saveManualSummarySchema = z.object({
   items: z.array(summaryItemSchema).min(1, "Minimal satu item").max(200),
 });
 export type SaveManualSummaryInput = z.infer<typeof saveManualSummarySchema>;
-
-export const saveAiSummarySchema = z.object({
-  items: z.array(summaryItemSchema).min(1, "Minimal satu item").max(200),
-  aiRaw: z.string().max(100_000).optional(),
-});
-export type SaveAiSummaryInput = z.infer<typeof saveAiSummarySchema>;
-
-export const geminiSummaryResponseSchema = z.object({
-  foodTotals: z
-    .array(
-      z.object({
-        name: z.string().trim().min(1),
-        totalQty: z.number().int().min(1),
-      }),
-    )
-    .default([]),
-  drinkTotals: z
-    .array(
-      z.object({
-        name: z.string().trim().min(1),
-        totalQty: z.number().int().min(1),
-      }),
-    )
-    .default([]),
-});
-export type GeminiSummaryResponse = z.infer<typeof geminiSummaryResponseSchema>;
 
 export const billPriceSchema = z.object({
   itemType: itemTypeSchema,

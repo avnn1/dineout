@@ -339,7 +339,7 @@ async function main() {
     member: { group: group.name, username: "andi / budi / citra", password: "member12345" },
     votes: {
       open: "3 tempat · Kedai Kopi Pagi dkk",
-      pending: "2 tempat · seri menunggu pilihan admin",
+      pending: "2 tempat · seri, menunggu putaran ulang",
       ordering: ordering.storeName,
       closed: closed.storeName,
     },

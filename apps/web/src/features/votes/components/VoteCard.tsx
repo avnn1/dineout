@@ -28,7 +28,7 @@ export function VoteCard({ vote }: { vote: VoteSummary }) {
         <div className="min-w-0">
           <div className="flex items-center gap-2">
             <h3 className="truncate text-[15px] font-semibold tracking-tight">{vote.storeName}</h3>
-            <StatusBadge status={vote.status} />
+            <StatusBadge status={vote.status} round={vote.round} needsRunoff={vote.needsRunoff} />
           </div>
           <p className="mt-1 flex items-center gap-1 text-[13px] text-muted-foreground">
             {vote.winnerOptionId ? (
@@ -67,7 +67,11 @@ export function VoteCard({ vote }: { vote: VoteSummary }) {
           />
         ) : (
           <span className="text-2xs text-muted-foreground">
-            {vote.status === "pending" ? "Menunggu menu dari admin" : "Voting selesai"}
+            {vote.status === "pending"
+              ? vote.needsRunoff
+                ? "Putaran ulang menunggu admin"
+                : "Menunggu menu dari admin"
+              : "Voting selesai"}
           </span>
         )}
         <div className="flex items-center gap-2 text-2xs">

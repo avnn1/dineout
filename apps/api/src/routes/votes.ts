@@ -3,7 +3,9 @@ import {
   castBallotSchema,
   createVoteSchema,
   resolveVoteWinner,
+  startRunoffSchema,
   submitOrderSchema,
+  tallyVotes,
   updateVoteSchema,
   uploadVoteMenuSchema,
   voteStatusAt,
@@ -160,6 +162,9 @@ router.patch("/votes/:id", async (req, res, next) => {
     }
 
     if (input.options) {
+      if (vote.round > 1) {
+        throw badRequest("Daftar tempat terkunci pada putaran voting ulang");
+      }
       const ballotCount = await prisma.voteBallot.count({ where: { voteId: vote.id } });
       if (ballotCount > 0) {
         throw badRequest("Tempat tidak bisa diubah karena anggota sudah mulai memilih");
@@ -204,10 +209,10 @@ router.put("/votes/:id/ballot", async (req, res, next) => {
 
     const input = castBallotSchema.parse(req.body);
     const option = await prisma.voteOption.findFirst({
-      where: { id: input.optionId, voteId: vote.id },
+      where: { id: input.optionId, voteId: vote.id, eliminatedRound: null },
       select: { id: true },
     });
-    if (!option) throw badRequest("Tempat tidak ditemukan pada voting ini");
+    if (!option) throw badRequest("Tempat tidak ditemukan pada putaran voting ini");
 
     await prisma.voteBallot.upsert({
       where: { voteId_userId: { voteId: vote.id, userId } },
@@ -233,6 +238,76 @@ router.delete("/votes/:id/ballot", async (req, res, next) => {
     await prisma.voteBallot.deleteMany({ where: { voteId: vote.id, userId } });
     const updated = await loadVoteDetail(vote.id);
     res.json({ vote: serializeVote(updated, { userId }) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/* -------------------------------------------------- putaran voting ulang */
+
+router.post("/votes/:id/runoff", async (req, res, next) => {
+  try {
+    const user = req.currentUser!;
+    const { vote, role } = await getVoteAccess(user.id, req.params.id);
+    if (role !== "admin" && role !== "mod") {
+      throw forbidden("Role Anda tidak diizinkan untuk aksi ini");
+    }
+    const now = new Date();
+    if (now < vote.voteDeadline) {
+      throw badRequest("Batas voting belum lewat, putaran baru belum bisa dibuka");
+    }
+    if (vote.menuText || vote.menuImagePath) {
+      throw badRequest("Menu sudah diunggah, voting tidak bisa diulang");
+    }
+
+    const input = startRunoffSchema.parse(req.body);
+    const voteDeadline = parseDeadline(input.voteDeadline, "Batas voting putaran baru");
+    if (voteDeadline <= now) {
+      throw badRequest("Batas voting putaran baru harus setelah waktu sekarang");
+    }
+
+    const detail = await loadVoteDetail(vote.id);
+    const active = detail.options.filter((option) => option.eliminatedRound === null);
+    if (active.length < 2) {
+      throw badRequest("Tempat yang tersisa tidak cukup untuk putaran baru");
+    }
+
+    const activeIds = active.map((option) => option.id);
+    const { max, leaders, counts } = tallyVotes(
+      activeIds,
+      detail.ballots.map((ballot) => ballot.optionId),
+    );
+    if (max > 0 && leaders.length === 1) {
+      throw badRequest("Voting sudah punya pemenang. Lanjut unggah menu");
+    }
+
+    // Tanpa suara sama sekali, semua tempat aktif ikut dipilih ulang.
+    const keep = new Set(leaders.length > 0 ? leaders : activeIds);
+    const round = vote.round + 1;
+
+    const updated = await prisma.$transaction(async (tx) => {
+      for (const option of active) {
+        if (keep.has(option.id)) continue;
+        await tx.voteOption.update({
+          where: { id: option.id },
+          data: {
+            eliminatedRound: vote.round,
+            eliminatedVoteCount: counts.get(option.id) ?? 0,
+          },
+        });
+      }
+      await tx.voteBallot.deleteMany({ where: { voteId: vote.id } });
+      return tx.vote.update({
+        where: { id: vote.id },
+        data: { round, voteDeadline, winnerOptionId: null, updatedBy: user.id },
+        include: {
+          options: true,
+          ballots: { select: { optionId: true, userId: true } },
+        },
+      });
+    });
+
+    res.json({ vote: serializeVote(updated, { userId: user.id }) });
   } catch (err) {
     next(err);
   }
@@ -265,20 +340,21 @@ router.put("/votes/:id/menu", uploadMenuImage.single("menuImage"), async (req, r
     }
 
     const detail = await loadVoteDetail(vote.id);
-    const optionIds = detail.options.map((option) => option.id);
-    const autoWinner = resolveVoteWinner(
+    const optionIds = detail.options
+      .filter((option) => option.eliminatedRound === null)
+      .map((option) => option.id);
+    const winnerOptionId = resolveVoteWinner(
       now,
       detail.voteDeadline,
       optionIds,
       detail.ballots.map((ballot) => ballot.optionId),
       detail.winnerOptionId,
     );
-    const winnerOptionId = input.winnerOptionId ?? autoWinner;
     if (!winnerOptionId) {
       throw badRequest(
         optionIds.length === 0
           ? "Voting ini belum punya tempat pilihan"
-          : "Suara masih seri. Pilih tempat pemenang terlebih dahulu",
+          : "Voting belum punya pemenang. Buka putaran voting ulang bila suara seri",
       );
     }
     const winner = detail.options.find((option) => option.id === winnerOptionId);

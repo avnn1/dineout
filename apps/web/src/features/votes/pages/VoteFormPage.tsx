@@ -162,7 +162,8 @@ export function VoteFormPage() {
         <h1 className="mt-2 text-xl font-semibold tracking-tight">{title}</h1>
         <p className="mt-1 text-[13px] text-muted-foreground">
           Anggota memilih satu tempat sebelum batas voting. Tempat dengan suara terbanyak
-          otomatis menjadi tempat pesanan.
+          otomatis menjadi tempat pesanan. Bila seri, voting diulang hanya dengan tempat yang
+          seri.
         </p>
       </div>
 
@@ -257,7 +258,8 @@ export function VoteFormPage() {
             <CalendarClock className="h-4 w-4 text-primary" /> Batas waktu
           </CardTitle>
           <p className="mt-0.5 text-[13px] text-muted-foreground">
-            Waktu Asia/Jakarta (WIB). Setelah batas ini, pemenang ditentukan otomatis.
+            Waktu Asia/Jakarta (WIB). Setelah batas ini, pemenang ditentukan otomatis. Bila seri,
+            Anda bisa membuka putaran voting ulang.
           </p>
         </CardHeader>
         <CardBody>

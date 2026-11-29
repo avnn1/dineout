@@ -1,17 +1,10 @@
 import { Router } from "express";
-import {
-  saveAiSummarySchema,
-  saveManualSummarySchema,
-  type ItemType,
-} from "@dineout/shared";
+import { saveManualSummarySchema, type ItemType } from "@dineout/shared";
 import { prisma } from "../db/prisma.js";
 import { randomId } from "../lib/crypto.js";
 import { badRequest, forbidden, notFound } from "../lib/errors.js";
-import { openSecret } from "../lib/crypto.js";
-import { logger } from "../lib/logger.js";
 import { requireAuth } from "../middleware/auth.js";
 import { getVoteAccess } from "../services/access.js";
-import { sortOrdersWithGemini } from "../services/gemini.js";
 
 const router = Router();
 router.use(requireAuth);
@@ -19,7 +12,7 @@ router.use(requireAuth);
 type SummaryRow = {
   id: string;
   voteId: string;
-  source: "manual" | "gemini";
+  source: "manual";
   createdAt: Date;
   createdBy: string;
   maker?: { displayName: string } | null;
@@ -59,7 +52,6 @@ router.get("/votes/:id/summaries", async (req, res, next) => {
 async function saveSummary(
   voteId: string,
   userId: string,
-  source: "manual" | "gemini",
   items: Array<{ itemType: ItemType; name: string; totalQty: number }>,
 ) {
   const summary = await prisma.$transaction(async (tx) => {
@@ -67,7 +59,7 @@ async function saveSummary(
       data: {
         id: randomId(),
         voteId,
-        source,
+        source: "manual",
         createdBy: userId,
         items: {
           create: items.map((i) => ({
@@ -94,65 +86,7 @@ router.post("/votes/:id/summaries/manual", async (req, res, next) => {
       throw badRequest("Voting masih berjalan. Rekap dibuat setelah batas voting lewat.");
     }
     const input = saveManualSummarySchema.parse(req.body);
-    const summary = await saveSummary(vote.id, user.id, "manual", input.items);
-    res.status(201).json({ summary: serializeSummary(summary) });
-  } catch (err) {
-    next(err);
-  }
-});
-
-router.post("/votes/:id/summaries/ai", async (req, res, next) => {
-  try {
-    const user = req.currentUser!;
-    const { vote, role } = await getVoteAccess(user.id, req.params.id);
-    if (role !== "admin") throw forbidden("Hanya admin yang bisa memakai sortir AI");
-    if (!user.geminiKeyEncrypted || !user.geminiKeyIv || !user.geminiKeyTag) {
-      throw badRequest("Gemini API key belum diisi. Buka Pengaturan untuk mengisinya.");
-    }
-
-    const orders = await prisma.voteOrder.findMany({
-      where: { voteId: vote.id },
-      include: {
-        user: { select: { displayName: true } },
-        items: true,
-      },
-    });
-    if (orders.length === 0) throw badRequest("Belum ada pesanan untuk direkap");
-
-    const apiKey = openSecret({
-      ciphertext: user.geminiKeyEncrypted,
-      iv: user.geminiKeyIv,
-      tag: user.geminiKeyTag,
-    });
-
-    const result = await sortOrdersWithGemini(
-      apiKey,
-      orders.map((o) => ({
-        displayName: o.user.displayName,
-        items: o.items.map((i) => ({
-          itemType: i.itemType,
-          name: i.name,
-          qty: i.qty,
-          note: i.note,
-        })),
-      })),
-    );
-
-    logger.info({ voteId: vote.id, model: result.model }, "sortir AI selesai");
-    res.json({ items: result.items, aiRaw: result.aiRaw, model: result.model });
-  } catch (err) {
-    next(err);
-  }
-});
-
-router.post("/votes/:id/summaries/ai/save", async (req, res, next) => {
-  try {
-    const user = req.currentUser!;
-    const { vote, role } = await getVoteAccess(user.id, req.params.id);
-    if (role !== "admin") throw forbidden("Hanya admin yang bisa menyimpan hasil AI");
-
-    const input = saveAiSummarySchema.parse(req.body);
-    const summary = await saveSummary(vote.id, user.id, "gemini", input.items);
+    const summary = await saveSummary(vote.id, user.id, input.items);
     res.status(201).json({ summary: serializeSummary(summary) });
   } catch (err) {
     next(err);

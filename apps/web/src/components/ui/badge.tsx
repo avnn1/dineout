@@ -37,7 +37,21 @@ const statusMap: Record<VoteStatus, { label: string; variant: Variant }> = {
   closed: { label: "Selesai", variant: "neutral" },
 };
 
-export function StatusBadge({ status }: { status: VoteStatus }) {
+export function StatusBadge({
+  status,
+  round = 1,
+  needsRunoff = false,
+}: {
+  status: VoteStatus;
+  round?: number;
+  needsRunoff?: boolean;
+}) {
+  if (status === "pending" && needsRunoff) {
+    return <Badge variant="warning">Putaran ulang</Badge>;
+  }
+  if (status === "open" && round > 1) {
+    return <Badge variant="warning">Putaran {round}</Badge>;
+  }
   const info = statusMap[status];
   return <Badge variant={info.variant}>{info.label}</Badge>;
 }

@@ -36,13 +36,23 @@ export function PlaceResults({ vote }: { vote: VoteSummary }) {
     <Card>
       <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
         <div>
-          <CardTitle>{isOpen ? "Pilih tempat" : "Hasil voting tempat"}</CardTitle>
+          <CardTitle>
+            {isOpen
+              ? vote.round > 1
+                ? `Putaran ${vote.round}: pilih tempat`
+                : "Pilih tempat"
+              : "Hasil voting tempat"}
+          </CardTitle>
           <p className="mt-0.5 text-[13px] text-muted-foreground">
             {isOpen
-              ? "Pilih satu tempat. Pilihan bisa diubah sebelum batas voting."
+              ? vote.round > 1
+                ? "Pilih satu tempat dari pilihan yang tersisa. Pilihan bisa diubah sebelum batas voting."
+                : "Pilih satu tempat. Pilihan bisa diubah sebelum batas voting."
               : vote.winnerOptionId
                 ? "Tempat dengan suara terbanyak otomatis menjadi tempat pesanan."
-                : "Suara masih seri. Admin perlu menentukan tempat pemenang."}
+                : vote.totalVotes > 0
+                  ? "Suara seri. Voting ulang hanya untuk tempat yang seri."
+                  : "Belum ada suara. Voting ulang dibuka dengan semua tempat."}
           </p>
         </div>
         <Badge variant="outline">
@@ -53,6 +63,8 @@ export function PlaceResults({ vote }: { vote: VoteSummary }) {
         {vote.options.map((option) => {
           const selected = vote.myOptionId === option.id;
           const winner = resultsReady && option.isWinner;
+          const eliminated = option.eliminatedRound !== null;
+          const canPick = isOpen && !eliminated;
           const share = Math.round((option.voteCount / maxVotes) * 100);
 
           const content = (
@@ -74,6 +86,8 @@ export function PlaceResults({ vote }: { vote: VoteSummary }) {
                     <Badge variant="success">
                       <Crown className="h-3 w-3" /> Pemenang
                     </Badge>
+                  ) : eliminated ? (
+                    <Badge variant="outline">Tersingkir</Badge>
                   ) : null}
                 </span>
                 <span className="mt-1 flex items-center gap-2">
@@ -81,7 +95,11 @@ export function PlaceResults({ vote }: { vote: VoteSummary }) {
                     <span
                       className={cn(
                         "block h-full rounded-full",
-                        winner ? "bg-success" : "bg-primary/70",
+                        winner
+                          ? "bg-success"
+                          : eliminated
+                            ? "bg-muted-foreground/30"
+                            : "bg-primary/70",
                       )}
                       style={{ width: `${share}%` }}
                     />
@@ -94,7 +112,7 @@ export function PlaceResults({ vote }: { vote: VoteSummary }) {
             </>
           );
 
-          return isOpen ? (
+          return canPick ? (
             <button
               key={option.id}
               type="button"
@@ -114,7 +132,11 @@ export function PlaceResults({ vote }: { vote: VoteSummary }) {
               key={option.id}
               className={cn(
                 "flex w-full items-center gap-3 rounded-md border px-3 py-2.5",
-                winner ? "border-success/40 bg-success/5" : "border-border bg-card",
+                winner
+                  ? "border-success/40 bg-success/5"
+                  : eliminated
+                    ? "border-border bg-muted/30 opacity-70"
+                    : "border-border bg-card",
                 selected ? "ring-1 ring-primary/30" : "",
               )}
             >

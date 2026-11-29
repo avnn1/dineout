@@ -94,7 +94,6 @@ export function useRemoveBallot(voteId: string) {
 export interface UploadVoteMenuPayload {
   menuText: string;
   orderDeadline: string;
-  winnerOptionId?: string;
   menuImage?: File | null;
 }
 
@@ -105,7 +104,6 @@ export function useUploadVoteMenu(voteId: string) {
       const form = new FormData();
       form.append("menuText", payload.menuText);
       form.append("orderDeadline", payload.orderDeadline);
-      if (payload.winnerOptionId) form.append("winnerOptionId", payload.winnerOptionId);
       if (payload.menuImage) form.append("menuImage", payload.menuImage);
       return api.upload<{ vote: VoteSummary }>(`/votes/${voteId}/menu`, form, "PUT");
     },
@@ -114,6 +112,22 @@ export function useUploadVoteMenu(voteId: string) {
         prev ? { ...prev, vote: data.vote } : prev,
       );
       queryClient.invalidateQueries({ queryKey: ["group", data.vote.groupId, "votes"] });
+      queryClient.invalidateQueries({ queryKey: ["groups"] });
+    },
+  });
+}
+
+export function useStartRunoff(voteId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: { voteDeadline: string }) =>
+      api.post<{ vote: VoteSummary }>(`/votes/${voteId}/runoff`, payload),
+    onSuccess: (data) => {
+      queryClient.setQueryData(["vote", voteId], (prev: { vote: VoteSummary; role: Role } | undefined) =>
+        prev ? { ...prev, vote: data.vote } : prev,
+      );
+      queryClient.invalidateQueries({ queryKey: ["group", data.vote.groupId, "votes"] });
+      queryClient.invalidateQueries({ queryKey: ["vote", voteId] });
       queryClient.invalidateQueries({ queryKey: ["groups"] });
     },
   });

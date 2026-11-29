@@ -6,8 +6,6 @@ const envSchema = z.object({
   PORT: z.coerce.number().int().positive().default(3001),
   DATABASE_URL: z.string().min(1, "DATABASE_URL wajib diisi"),
   JWT_SECRET: z.string().min(32, "JWT_SECRET minimal 32 karakter"),
-  GEMINI_ENC_KEY: z.string().min(16, "GEMINI_ENC_KEY wajib diisi"),
-  GEMINI_MODEL: z.string().default("gemini-2.5-flash"),
   WEB_ORIGIN: z.string().default("http://localhost:5173"),
   LOG_LEVEL: z.string().default("info"),
 });

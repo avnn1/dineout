@@ -34,6 +34,8 @@ export interface VoteOptionSummary {
   mapsUrl: string;
   voteCount: number;
   isWinner: boolean;
+  /** Putaran saat tempat ini tersingkir; null bila masih ikut voting. */
+  eliminatedRound: number | null;
 }
 
 export interface VoteSummary {
@@ -47,8 +49,14 @@ export interface VoteSummary {
   voteDeadline: string;
   orderDeadline: string | null;
   status: VoteStatus;
+  /** Putaran voting berjalan; mulai dari 1 dan bertambah setiap kali seri diulang. */
+  round: number;
   options: VoteOptionSummary[];
+  /** Tempat dengan suara terbanyak pada putaran berjalan. */
+  leaders: string[];
   winnerOptionId: string | null;
+  /** true bila batas voting lewat tanpa pemenang sehingga perlu putaran ulang. */
+  needsRunoff: boolean;
   myOptionId: string | null;
   totalVotes: number;
   createdAt: string;
@@ -102,17 +110,11 @@ export interface SummaryItem {
 export interface OrderSummary {
   id: string;
   voteId: string;
-  source: "manual" | "gemini";
+  source: "manual";
   createdAt: string;
   createdBy: string;
   createdByName?: string;
   items: SummaryItem[];
-}
-
-export interface AiSummaryResult {
-  items: Array<{ itemType: ItemType; name: string; totalQty: number }>;
-  aiRaw: string;
-  model: string;
 }
 
 export interface BillPriceRow {
@@ -156,5 +158,4 @@ export interface BillResponse {
 export interface AuthMeResponse {
   user: SessionUser;
   group: { id: string; name: string; role: Role } | null;
-  hasGeminiKey: boolean;
 }

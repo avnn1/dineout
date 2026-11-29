@@ -22,6 +22,7 @@ import { OrderForm } from "../components/OrderForm";
 import { OrdersPanel } from "../components/OrdersPanel";
 import { PlaceResults } from "../components/PlaceResults";
 import { MenuUploadPanel } from "../components/MenuUploadPanel";
+import { RunoffPanel } from "../components/RunoffPanel";
 import { useQueryClient } from "@tanstack/react-query";
 
 export function VoteDetailPage() {
@@ -59,7 +60,7 @@ export function VoteDetailPage() {
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-xl font-semibold tracking-tight">{vote.storeName}</h1>
-            <StatusBadge status={vote.status} />
+            <StatusBadge status={vote.status} round={vote.round} needsRunoff={vote.needsRunoff} />
           </div>
           <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-muted-foreground">
             {showPlaceLink ? (
@@ -107,14 +108,20 @@ export function VoteDetailPage() {
           <CardBody className="space-y-2 p-4">
             <p className="text-2xs uppercase tracking-wide text-muted-foreground">
               {isOpen
-                ? "Sisa waktu voting"
+                ? vote.round > 1
+                  ? `Sisa waktu putaran ${vote.round}`
+                  : "Sisa waktu voting"
                 : isOrdering
                   ? "Sisa waktu isi form"
                   : "Status"}
             </p>
             {isClosed || isPending ? (
               <p className="text-lg font-semibold">
-                {isPending ? "Menunggu menu" : "Voting selesai"}
+                {isPending
+                  ? vote.needsRunoff
+                    ? "Voting seri"
+                    : "Menunggu menu"
+                  : "Voting selesai"}
               </p>
             ) : (
               <p className="nums text-lg font-semibold">
@@ -123,9 +130,13 @@ export function VoteDetailPage() {
             )}
             <p className="text-2xs text-muted-foreground">
               {isOpen
-                ? "Pilih satu tempat sebelum batas voting. Pemenang ditentukan otomatis."
+                ? vote.round > 1
+                  ? "Pilih satu tempat dari pilihan yang tersisa. Pemenang ditentukan otomatis."
+                  : "Pilih satu tempat sebelum batas voting. Pemenang ditentukan otomatis."
                 : isPending
-                  ? "Menunggu admin mengunggah menu tempat pemenang."
+                  ? vote.needsRunoff
+                    ? "Suara terbanyak masih seri. Admin membuka putaran voting ulang."
+                    : "Menunggu admin mengunggah menu tempat pemenang."
                   : isOrdering
                     ? "Pesanan bisa diubah sampai batas isi form."
                     : "Pesanan dan tagihan sudah dikunci."}
@@ -151,10 +162,13 @@ export function VoteDetailPage() {
                     size="sm"
                     variant="secondary"
                     onClick={() =>
-                      document.getElementById("menu-upload")?.scrollIntoView({ behavior: "smooth" })
+                      document
+                        .getElementById(vote.needsRunoff ? "runoff" : "menu-upload")
+                        ?.scrollIntoView({ behavior: "smooth" })
                     }
                   >
-                    Unggah menu <ArrowRight className="h-3.5 w-3.5" />
+                    {vote.needsRunoff ? "Mulai putaran ulang" : "Unggah menu"}{" "}
+                    <ArrowRight className="h-3.5 w-3.5" />
                   </Button>
                 ) : null}
               </>
@@ -186,14 +200,24 @@ export function VoteDetailPage() {
 
       {isPending ? (
         canManage ? (
-          <div id="menu-upload">
-            <MenuUploadPanel vote={vote} />
-          </div>
+          vote.needsRunoff ? (
+            <div id="runoff">
+              <RunoffPanel vote={vote} />
+            </div>
+          ) : (
+            <div id="menu-upload">
+              <MenuUploadPanel vote={vote} />
+            </div>
+          )
         ) : (
           <div className="rounded-md border border-dashed border-border bg-muted/30 px-4 py-6 text-center">
-            <p className="text-[13px] font-medium">Menunggu menu dari admin</p>
+            <p className="text-[13px] font-medium">
+              {vote.needsRunoff ? "Voting seri, menunggu putaran ulang" : "Menunggu menu dari admin"}
+            </p>
             <p className="mt-1 text-2xs text-muted-foreground">
-              Form pesanan terbuka setelah admin mengunggah menu tempat pemenang.
+              {vote.needsRunoff
+                ? "Admin akan membuka voting ulang hanya untuk tempat yang seri."
+                : "Form pesanan terbuka setelah admin mengunggah menu tempat pemenang."}
             </p>
           </div>
         )
@@ -235,7 +259,9 @@ export function VoteDetailPage() {
             {isOpen
               ? "Form dibuka setelah batas voting dan menu diunggah."
               : isPending
-                ? "Form dibuka setelah admin mengunggah menu tempat pemenang."
+                ? vote.needsRunoff
+                  ? "Voting diulang dulu. Form dibuka setelah pemenang ditemukan dan menu diunggah."
+                  : "Form dibuka setelah admin mengunggah menu tempat pemenang."
                 : isOrdering
                   ? "Tulis nama item sesuai menu, atur jumlah, dan tambahkan catatan bila perlu."
                   : "Batas isi form sudah lewat. Pesanan terkunci."}
@@ -245,12 +271,18 @@ export function VoteDetailPage() {
           {isOpen || isPending ? (
             <div className="rounded-md border border-dashed border-border bg-muted/30 px-4 py-6 text-center">
               <p className="text-[13px] font-medium">
-                {isOpen ? "Voting masih berjalan" : "Menu belum diunggah"}
+                {isOpen
+                  ? "Voting masih berjalan"
+                  : vote.needsRunoff
+                    ? "Menunggu putaran voting ulang"
+                    : "Menu belum diunggah"}
               </p>
               <p className="mt-1 text-2xs text-muted-foreground">
                 {isOpen
                   ? `Form pesanan terbuka setelah ${formatDate(vote.voteDeadline)} dan menu diunggah.`
-                  : "Admin akan mengunggah menu setelah tempat pemenang ditentukan."}
+                  : vote.needsRunoff
+                    ? "Form pesanan dibuka setelah voting ulang selesai dan menu diunggah."
+                    : "Admin akan mengunggah menu setelah tempat pemenang ditentukan."}
               </p>
             </div>
           ) : (

@@ -203,7 +203,6 @@ router.get("/me", requireAuth, async (req, res, next) => {
     res.json({
       user: publicUser(user),
       group,
-      hasGeminiKey: Boolean(user.geminiKeyEncrypted),
     });
   } catch (err) {
     next(err);

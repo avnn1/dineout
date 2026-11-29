@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { resolveVoteWinner, voteStatusAt } from "@dineout/shared";
+import { resolveVoteWinner, tallyVotes, voteStatusAt } from "@dineout/shared";
 
 const HOUR = 60 * 60 * 1000;
 
@@ -27,6 +27,28 @@ describe("voteStatusAt", () => {
   });
 });
 
+describe("tallyVotes", () => {
+  it("menghitung suara hanya untuk tempat aktif", () => {
+    const { max, leaders, counts } = tallyVotes(["a", "b"], ["a", "a", "b", "c"]);
+    expect(max).toBe(2);
+    expect(leaders).toEqual(["a"]);
+    expect(counts.get("a")).toBe(2);
+    expect(counts.get("b")).toBe(1);
+    expect(counts.has("c")).toBe(false);
+  });
+
+  it("mengembalikan semua tempat yang seri", () => {
+    const { leaders } = tallyVotes(["a", "b", "c"], ["a", "b", "c", "c", "b"]);
+    expect(leaders.sort()).toEqual(["b", "c"]);
+  });
+
+  it("tanpa suara tidak ada pemimpin", () => {
+    const { max, leaders } = tallyVotes(["a", "b"], []);
+    expect(max).toBe(0);
+    expect(leaders).toEqual([]);
+  });
+});
+
 describe("resolveVoteWinner", () => {
   const now = new Date("2026-11-16T10:00:00.000Z");
   const pastDeadline = new Date(now.getTime() - HOUR);
@@ -40,12 +62,16 @@ describe("resolveVoteWinner", () => {
     expect(resolveVoteWinner(now, pastDeadline, ["a", "b", "c"], ["a", "b", "b"])).toBe("b");
   });
 
-  it("seri mengembalikan null agar admin memilih", () => {
+  it("seri mengembalikan null agar voting diulang", () => {
     expect(resolveVoteWinner(now, pastDeadline, ["a", "b"], ["a", "b"])).toBeNull();
   });
 
-  it("pilihan admin dipakai meskipun seri", () => {
+  it("pemenang yang sudah ditetapkan dipakai bila masih aktif", () => {
     expect(resolveVoteWinner(now, pastDeadline, ["a", "b"], ["a", "b"], "b")).toBe("b");
+  });
+
+  it("pemenang yang sudah tersingkir diabaikan", () => {
+    expect(resolveVoteWinner(now, pastDeadline, ["b", "c"], ["b", "c"], "a")).toBeNull();
   });
 
   it("voting lama dengan satu tempat otomatis memakai tempat itu", () => {

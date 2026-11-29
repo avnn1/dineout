@@ -25,7 +25,6 @@ enum ItemType {
 
 enum SummarySource {
   manual
-  gemini
 }
 
 model User {
@@ -34,9 +33,6 @@ model User {
   email              String?   @unique @db.VarChar(255)
   passwordHash       String    @map("password_hash") @db.VarChar(255)
   displayName        String    @map("display_name") @db.VarChar(100)
-  geminiKeyEncrypted Bytes?    @map("gemini_key_encrypted") @db.VarBinary(512)
-  geminiKeyIv        Bytes?    @map("gemini_key_iv") @db.VarBinary(16)
-  geminiKeyTag       Bytes?    @map("gemini_key_tag") @db.VarBinary(16)
   createdAt          DateTime  @default(now()) @map("created_at")
 
   memberships   GroupMember[]
@@ -88,6 +84,7 @@ model Vote {
   menuImagePath String?  @map("menu_image_path") @db.VarChar(255)
   voteDeadline  DateTime @map("vote_deadline")
   orderDeadline DateTime? @map("order_deadline")
+  round         Int      @default(1) @db.SmallInt
   winnerOptionId String? @map("winner_option_id") @db.Char(36)
   createdBy     String   @map("created_by") @db.Char(36)
   updatedBy     String?  @map("updated_by") @db.Char(36)
@@ -112,6 +109,8 @@ model VoteOption {
   name      String   @db.VarChar(150)
   mapsUrl   String   @map("maps_url") @db.VarChar(500)
   sortOrder Int      @default(0) @map("sort_order") @db.SmallInt
+  eliminatedRound Int? @map("eliminated_round") @db.SmallInt
+  eliminatedVoteCount Int? @map("eliminated_vote_count") @db.SmallInt
   createdAt DateTime @default(now()) @map("created_at")
 
   vote     Vote         @relation("VoteOptions", fields: [voteId], references: [id], onDelete: Cascade)

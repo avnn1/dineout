@@ -22,15 +22,12 @@ Target platform: **web responsif** (mobile-first), dapat dipasang sebagai PWA di
 | Validasi bersama | Zod schema di folder `shared/`, dipakai di frontend dan backend |
 | Autentikasi | JWT di cookie `httpOnly` (access token pendek + refresh token), password di-hash dengan bcrypt |
 | Penyimpanan file (screenshot menu) | Disk server (folder `uploads/`) dengan `sharp` untuk kompresi, atau S3-compatible storage jika nanti di-deploy ke cloud |
-| AI | Gemini API (Google), dipanggil dari backend Node.js |
-| Enkripsi key Gemini | AES-256-GCM, kunci enkripsi dari environment variable |
 | Deploy (saran) | Frontend di static hosting atau dilayani Express, backend dan MySQL di VPS atau platform container |
 
 ### Catatan arsitektur penting
 
 - **Waktu deadline ditentukan server.** Backend membandingkan deadline dengan waktu server, bukan dengan jam perangkat. Zona waktu tampilan: Asia/Jakarta (UTC+07:00). Simpan semua timestamp dalam UTC di MySQL (`DATETIME`), konversi ke Asia/Jakarta hanya di tampilan.
 - **Otorisasi dilakukan di backend.** Setiap endpoint memeriksa sesi, keanggotaan grup, dan role. Tidak ada akses langsung dari klien ke database.
-- **Gemini API key disimpan terenkripsi di MySQL** (kolom `gemini_key_encrypted`, `gemini_key_iv`, `gemini_key_tag` di tabel `users`). Key hanya didekripsi di server saat dibutuhkan, dan tidak pernah dikirim balik ke klien. Di UI, key hanya bisa diganti atau dihapus, tidak bisa dilihat ulang.
 - **Akun member dengan username dan password.** Tidak perlu email. Username unik per grup (`UNIQUE (group_id, username)`). Login dilakukan dengan memilih grup, lalu username dan password. Token sesi memuat `groupId` untuk akun member, dan setiap request grup memverifikasi keanggotaan di tabel `group_members`.
 - **Keamanan dasar:** rate limit pada endpoint login, helmet untuk header HTTP, validasi input di setiap endpoint dengan Zod, dan query lewat ORM untuk mencegah SQL injection.
 
@@ -46,12 +43,11 @@ Target platform: **web responsif** (mobile-first), dapat dipasang sebagai PWA di
 | Membuat voting tempat makan (2–10 tempat) | ✅ | ✅ | ❌ |
 | Memilih tempat saat voting | ✅ | ✅ | ✅ |
 | Mengedit voting selama belum timeout | ✅ | ✅ | ❌ |
+| Membuka putaran voting ulang saat suara seri | ✅ | ✅ | ❌ |
 | Mengunggah menu pemenang & membuka pesanan | ✅ | ✅ | ❌ |
 | Mengisi form pesanan | ✅ | ✅ | ✅ (setelah menu diunggah) |
 | Melihat rekap form pesanan | ✅ | ✅ | ❌ |
-| Sortir pesanan dengan Gemini AI | ✅ | ❌ | ❌ |
 | Membuat tagihan dan subsidi | ✅ | ❌ | ❌ |
-| Mengisi Gemini API key di pengaturan | ✅ | ❌ | ❌ |
 
 ---
 
@@ -68,9 +64,6 @@ CREATE TABLE users (
   email           VARCHAR(255) NULL UNIQUE,           -- hanya admin
   password_hash   VARCHAR(255) NOT NULL,
   display_name    VARCHAR(100) NOT NULL,
-  gemini_key_encrypted VARBINARY(512) NULL,           -- hanya admin, terenkripsi
-  gemini_key_iv        VARBINARY(16)  NULL,
-  gemini_key_tag       VARBINARY(16)  NULL,
   created_at      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -104,7 +97,8 @@ CREATE TABLE votes (
   menu_image_path  VARCHAR(255) NULL,                -- path file di storage
   vote_deadline    DATETIME     NOT NULL,            -- UTC
   order_deadline   DATETIME     NULL,                -- UTC, diisi saat menu diunggah
-  winner_option_id CHAR(36)     NULL,                -- pemenang pilihan admin saat seri
+  round            SMALLINT     NOT NULL DEFAULT 1,  -- putaran voting (naik saat seri diulang)
+  winner_option_id CHAR(36)     NULL,                -- pemenang tunggal hasil voting
   created_by       CHAR(36)     NOT NULL,
   updated_by       CHAR(36)     NULL,
   created_at       DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -119,6 +113,8 @@ CREATE TABLE vote_options (
   name       VARCHAR(150) NOT NULL,
   maps_url   VARCHAR(500) NOT NULL,
   sort_order SMALLINT     NOT NULL DEFAULT 0,
+  eliminated_round      SMALLINT NULL,               -- putaran saat tempat tersingkir
+  eliminated_vote_count SMALLINT NULL,               -- suara terakhir sebelum tersingkir
   created_at DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (vote_id) REFERENCES votes(id) ON DELETE CASCADE
 );
@@ -160,7 +156,7 @@ CREATE TABLE vote_order_items (
 CREATE TABLE order_summaries (
   id          CHAR(36)  PRIMARY KEY,
   vote_id     CHAR(36)  NOT NULL,
-  source      ENUM('manual','gemini') NOT NULL,
+  source      ENUM('manual') NOT NULL,
   created_by  CHAR(36)  NOT NULL,
   created_at  DATETIME  NOT NULL DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (vote_id) REFERENCES votes(id) ON DELETE CASCADE
@@ -241,11 +237,11 @@ CREATE TABLE bill_user_totals (
 4. Voting berstatus `open` sampai `vote_deadline` terlewati. Setiap anggota memilih satu tempat; pilihan bisa diubah atau dibatalkan sampai batas voting.
 5. Saat voting `open`, admin atau mod dapat mengedit daftar tempat dan batas voting. Daftar tempat terkunci begitu ada anggota yang memilih. Backend mengisi `updated_by` dan `updated_at`.
 6. Backend menolak edit jika `vote_deadline` sudah lewat, dengan respons error yang jelas.
-7. Setelah `vote_deadline`, tempat dengan suara terbanyak otomatis menjadi pemenang. Bila seri, admin/mod memilih pemenang saat mengunggah menu.
+7. Setelah `vote_deadline`, tempat dengan suara terbanyak otomatis menjadi pemenang. Bila suara terbanyak seri (atau belum ada suara), admin/mod membuka **putaran voting ulang** yang hanya berisi tempat seri; pilihan anggota dikosongkan dan tempat lain ditandai tersingkir. Putaran bisa diulang sampai ada satu pemenang.
 
 ### 4.3 Menu pemenang dan pengisian form pesanan
-1. Setelah `vote_deadline` lewat tetapi menu belum diunggah, status menjadi `pending`. Anggota melihat hasil voting dan menunggu menu; form pesanan belum terbuka.
-2. Admin/mod mengunggah menu tempat pemenang (teks dan/atau screenshot, dikompres ke WebP, maksimal 5 MB sebelum kompresi) dan menetapkan **batas waktu isi form**. Bila suara seri, admin memilih tempat pemenang di form yang sama.
+1. Setelah `vote_deadline` lewat dan pemenang belum ada (seri), status tetap `pending`; anggota melihat hasil voting dan menunggu putaran ulang. Setelah pemenang tunggal ada tetapi menu belum diunggah, status juga `pending` dan anggota menunggu menu.
+2. Admin/mod mengunggah menu tempat pemenang (teks dan/atau screenshot, dikompres ke WebP, maksimal 5 MB sebelum kompresi) dan menetapkan **batas waktu isi form**. Menu hanya bisa diunggah setelah ada pemenang tunggal.
 3. Setelah menu tersimpan, status menjadi `ordering`. Nama dan link Maps tempat pemenang dipakai sebagai tempat pesanan.
 4. Form berisi dua bagian: **Makanan** dan **Minuman**. Setiap bagian bisa berisi beberapa item (nama, jumlah, catatan opsional).
 5. Member bisa mengedit pesanannya sampai `order_deadline`. Saat menyimpan, backend menghapus item lama dan menulis item baru dalam satu transaksi.
@@ -253,20 +249,11 @@ CREATE TABLE bill_user_totals (
 7. Member yang belum mengisi form ditampilkan di daftar "Belum pesan", agar admin bisa mengingatkan.
 
 ### 4.4 Rekap dan sortir pesanan
-Admin atau mod melihat rekap semua pesanan setelah menu diunggah dan form pesanan terbuka. Ada dua cara sortir:
+Admin atau mod melihat rekap semua pesanan setelah menu diunggah dan form pesanan terbuka.
 
-**a. Manual**
+**Sortir manual**
 - Admin melihat daftar pesanan mentah dan menggabungkan item secara manual (misalnya "Nasi goreng" dari 3 orang = 3).
 - Hasil disimpan ke `order_summaries` dengan `source = 'manual'` dan itemnya ke `order_summary_items`.
-
-**b. Gemini AI**
-- Admin menekan "Sortir dengan AI". Jika Gemini API key belum diisi di pengaturan, tombol mengarahkan admin ke halaman Pengaturan.
-- Frontend memanggil `POST /api/votes/:id/summaries/ai`. Backend membaca semua order dari MySQL, mendekripsi key, lalu memanggil Gemini dari server.
-- Prompt meminta output JSON terstruktur: `foodTotals` dan `drinkTotals`. Backend memvalidasi JSON dengan Zod sebelum dikembalikan ke klien. Jika JSON tidak valid, backend mencoba sekali lagi, lalu mengembalikan error.
-- Hasil ditampilkan ke admin untuk **direview dan diedit** sebelum disimpan. AI bisa salah menggabungkan nama item.
-- Setelah disimpan, hasil dengan `source = 'gemini'` masuk ke `order_summaries`.
-- Jika key salah atau kuota Gemini habis, backend mengembalikan pesan error yang jelas dan admin tetap bisa sortir manual.
-- Key tidak pernah dicatat di log server. Logger dikonfigurasi untuk menyensor header dan field yang berisi key.
 
 ### 4.5 Tagihan dan subsidi
 Tagihan hanya bisa dibuat oleh **admin**.
@@ -315,15 +302,14 @@ Semua endpoint berada di bawah `/api`. Respons error memakai format seragam `{ e
 | POST | `/groups/:id/members/:userId/password` | Admin | Reset password member |
 | GET/POST | `/groups/:id/votes` | Admin, mod (POST) | Daftar dan buat voting |
 | PATCH | `/votes/:id` | Admin, mod | Edit voting (sebelum `vote_deadline`) |
+| PUT/DELETE | `/votes/:id/ballot` | Anggota | Pilih atau batalkan pilihan tempat |
+| POST | `/votes/:id/runoff` | Admin, mod | Buka putaran voting ulang hanya untuk tempat yang seri |
+| PUT | `/votes/:id/menu` | Admin, mod | Unggah menu pemenang dan buka form pesanan |
 | PUT | `/votes/:id/orders/me` | Anggota | Simpan atau ubah pesanan sendiri (sebelum `order_deadline`) |
 | GET | `/votes/:id/orders` | Admin, mod | Rekap pesanan dan daftar "Belum pesan" |
 | POST | `/votes/:id/summaries/manual` | Admin, mod | Simpan rekap manual |
-| POST | `/votes/:id/summaries/ai` | Admin | Sortir dengan Gemini (hasil belum disimpan) |
-| POST | `/votes/:id/summaries/ai/save` | Admin | Simpan hasil AI yang sudah direview |
 | POST | `/summaries/:id/bills` | Admin | Buat tagihan dari rekap |
 | GET | `/bills/:id` | Admin | Detail tagihan |
-| PUT | `/profile/gemini-key` | Admin | Simpan atau ganti Gemini API key (terenkripsi) |
-| DELETE | `/profile/gemini-key` | Admin | Hapus Gemini API key |
 
 Middleware yang dipakai: `requireAuth` (verifikasi JWT), `requireGroupMember`, `requireGroupRole(['admin','mod'])`, dan `requireDeadline('vote' | 'order')` yang membandingkan waktu server dengan deadline dari database.
 
@@ -341,14 +327,15 @@ Middleware yang dipakai: `requireAuth` (verifikasi JWT), `requireGroupMember`, `
 7. **Buat / Edit Voting** (admin dan mod)
 8. **Detail Voting**
    - Info toko, link Maps (membuka aplikasi Google Maps di perangkat), screenshot menu, teks menu
-   - Countdown voting dan countdown form
+   - Countdown voting dan countdown form; badge putaran saat voting diulang karena seri
+   - Hasil voting per tempat, termasuk penanda "Tersingkir" dari putaran sebelumnya
+   - Panel "Putaran berikutnya" (admin dan mod) saat suara seri: daftar tempat seri dan batas voting baru
    - Form pesanan (member)
    - Daftar pesanan masuk dan "Belum pesan" (admin dan mod)
-9. **Rekap Pesanan** (admin dan mod): tampilan manual atau AI
+9. **Rekap Pesanan** (admin dan mod): penggabungan pesanan manual
 10. **Tagihan** (admin): input daftar harga, subsidi makanan dan minuman per user, hasil per user
 11. **Profil dan Pengaturan**
     - Nama, ganti password
-    - Gemini API key (admin): input disembunyikan, hanya bisa diganti atau dihapus, dengan keterangan bahwa key disimpan terenkripsi di server
 
 ---
 
@@ -379,11 +366,7 @@ Arah yang disarankan:
 - Validasi input dengan Zod di backend: panjang string, jumlah item per pesanan, format URL Maps, tipe file upload (hanya gambar), dan ukuran maksimal.
 - Upload file: nama file dibuat ulang dengan UUID, konten diverifikasi dengan `sharp`, dan file disajikan dari folder yang tidak bisa dieksekusi.
 - CORS dibatasi ke domain frontend. Header keamanan diatur dengan `helmet`.
-- Gemini API key:
-  - Dienkripsi dengan AES-256-GCM. Kunci enkripsi disimpan di environment variable, bukan di database.
-  - Tidak pernah dikembalikan ke klien, tidak masuk log, dan tidak masuk error response.
-  - Jika kunci enkripsi diganti, key lama tidak bisa didekripsi dan admin harus mengisi ulang.
-- Environment variable (`DATABASE_URL`, `JWT_SECRET`, `GEMINI_ENC_KEY`) tidak pernah masuk repository. Gunakan file `.env` lokal dan secret manager di server produksi.
+- Environment variable (`DATABASE_URL`, `JWT_SECRET`) tidak pernah masuk repository. Gunakan file `.env` lokal dan secret manager di server produksi.
 
 ---
 
@@ -406,7 +389,6 @@ dineout/
 │     │  ├─ services/      # logika bisnis (termasuk perhitungan tagihan)
 │     │  ├─ middleware/    # auth, role, deadline, error handler
 │     │  ├─ db/            # Prisma schema, migrasi, client
-│     │  ├─ integrations/  # gemini, enkripsi
 │     │  └─ lib/           # logger, konfigurasi env
 │     └─ uploads/          # tidak masuk repository
 ├─ packages/
@@ -444,10 +426,9 @@ Dengan `packages/shared`, aturan validasi seperti batas panjang nama, format URL
 - Simpan dan edit pesanan sampai deadline
 - Daftar "Belum pesan"
 
-**Fase 5: Rekap dan AI**
+**Fase 5: Rekap**
 - Rekap manual
-- Pengaturan Gemini API key dengan enkripsi AES-256-GCM
-- Sortir dengan Gemini dari backend, validasi JSON dengan Zod, dan review admin
+- Review dan edit hasil rekap sebelum disimpan
 
 **Fase 6: Tagihan**
 - Input daftar harga dan subsidi per user
@@ -505,36 +486,24 @@ Aturan desain:
 - Teks UI dalam bahasa Indonesia yang singkat.
 
 Aturan keamanan:
-- Jangan pernah mengembalikan password_hash atau Gemini API key ke klien.
+- Jangan pernah mengembalikan password_hash ke klien.
 - Setiap query grup wajib difilter berdasarkan group_id dari keanggotaan
   yang sudah diverifikasi, bukan dari input klien.
 
 Setelah selesai, jelaskan struktur file yang dibuat, variabel environment
-yang dibutuhkan (DATABASE_URL, JWT_SECRET, GEMINI_ENC_KEY), dan langkah
+yang dibutuhkan (DATABASE_URL, JWT_SECRET), dan langkah
 menjalankan web, api, dan MySQL secara lokal.
 ```
 
 **Prompt lanjutan untuk fase 5 (ganti bagian "Kerjakan fase"):**
 
 ```
-Kerjakan fase 5: Rekap dan AI.
+Kerjakan fase 5: Rekap.
 - Halaman Rekap Pesanan untuk admin dan mod: semua order dari voting
   terpilih, dipisah makanan dan minuman, dan daftar member yang belum pesan.
   Data diambil dari endpoint GET /api/votes/:id/orders.
 - Tombol "Sortir Manual": simpan ke order_summaries dengan source 'manual'
   dan item ke order_summary_items, dalam satu transaksi.
-- Pengaturan Gemini API key (hanya admin): PUT /api/profile/gemini-key
-  mengenkripsi key dengan AES-256-GCM dari GEMINI_ENC_KEY, lalu menyimpan
-  ciphertext, iv, dan tag. Key tidak pernah dikembalikan ke klien.
-  Input di UI disembunyikan dan hanya bisa diganti atau dihapus.
-- Tombol "Sortir dengan AI": POST /api/votes/:id/summaries/ai membaca semua
-  order dari MySQL, mendekripsi key di server, dan memanggil Gemini dengan
-  output JSON terstruktur (foodTotals, drinkTotals). Validasi JSON dengan Zod
-  sebelum dikembalikan. Retry sekali jika JSON tidak valid. Tampilkan error
-  yang jelas jika key salah atau kuota habis.
-- Hasil AI ditampilkan untuk direview dan diedit admin di frontend, lalu
-  disimpan lewat POST /api/votes/:id/summaries/ai/save dengan source 'gemini'.
-- Jangan pernah mencatat API key ke log. Sensor header dan field key di logger.
 ```
 
 ---
@@ -548,7 +517,6 @@ Kerjakan fase 5: Rekap dan AI.
 5. **Pembayaran**: apakah tagihan hanya menampilkan nominal, atau perlu integrasi QRIS/e-wallet? (Di luar cakupan versi pertama.)
 6. **Pengumpulan data pribadi**: nama dan username saja cukup, atau perlu nomor HP untuk kebutuhan tagihan?
 7. **Platform final**: web responsif dan PWA sudah cukup, atau perlu aplikasi native (React Native) untuk Play Store dan App Store?
-8. **Key Gemini di server**: apakah Anda setuju key disimpan terenkripsi di server (perubahan dari desain awal), atau tetap ingin key hanya di perangkat admin?
 
 ---
 
@@ -558,6 +526,5 @@ Kerjakan fase 5: Rekap dan AI.
 - Chat antar anggota
 - Integrasi langsung dengan layanan pesan-antar (GoFood, GrabFood, dll.)
 - Login dengan Google (bisa ditambahkan nanti lewat OAuth)
-- Sinkronisasi Gemini API key antar akun admin
 - Mode offline penuh (hanya penanganan error dan cache dasar)
 - Aplikasi native (kecuali diputuskan lewat pertanyaan 7)

@@ -1,13 +1,11 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, KeyRound, Sparkles, Trash2 } from "lucide-react";
 import { changePasswordSchema, updateProfileSchema } from "@dineout/shared";
 import { useAuth } from "../../auth/use-auth";
 import { Button } from "../../../components/ui/button";
 import { Badge, RoleBadge } from "../../../components/ui/badge";
 import { Card, CardBody, CardFooter, CardHeader, CardTitle } from "../../../components/ui/card";
 import { Field, FormError, Input } from "../../../components/ui/form";
-import { Dialog } from "../../../components/ui/dialog";
 import { api, errorMessage } from "../../../lib/api";
 import { toast } from "../../../lib/store";
 import { initials } from "../../../lib/utils";
@@ -21,10 +19,6 @@ export function ProfilePage() {
 
   const [passwordForm, setPasswordForm] = useState({ currentPassword: "", newPassword: "" });
   const [passwordError, setPasswordError] = useState<string | null>(null);
-
-  const [geminiKey, setGeminiKey] = useState("");
-  const [geminiError, setGeminiError] = useState<string | null>(null);
-  const [confirmDelete, setConfirmDelete] = useState(false);
 
   const profileMutation = useMutation({
     mutationFn: (value: string) => api.patch("/profile", { displayName: value }),
@@ -45,26 +39,6 @@ export function ProfilePage() {
       await queryClient.invalidateQueries({ queryKey: ["me"] });
     },
     onError: (err) => setPasswordError(errorMessage(err)),
-  });
-
-  const geminiMutation = useMutation({
-    mutationFn: (apiKey: string) => api.put("/profile/gemini-key", { apiKey }),
-    onSuccess: async () => {
-      toast("API key Gemini disimpan", { variant: "success" });
-      setGeminiKey("");
-      await refresh();
-    },
-    onError: (err) => setGeminiError(errorMessage(err)),
-  });
-
-  const deleteGeminiMutation = useMutation({
-    mutationFn: () => api.del("/profile/gemini-key"),
-    onSuccess: async () => {
-      toast("API key Gemini dihapus", { variant: "success" });
-      setConfirmDelete(false);
-      await refresh();
-    },
-    onError: (err) => setGeminiError(errorMessage(err)),
   });
 
   const saveProfile = () => {
@@ -94,7 +68,7 @@ export function ProfilePage() {
       <div>
         <h1 className="text-xl font-semibold tracking-tight">Profil & pengaturan</h1>
         <p className="mt-1 text-[13px] text-muted-foreground">
-          Kelola nama, password, dan API key Gemini (khusus admin).
+          Kelola nama dan password akun Anda.
         </p>
       </div>
 
@@ -171,92 +145,6 @@ export function ProfilePage() {
           </Button>
         </CardFooter>
       </Card>
-
-      {isAdminAccount ? (
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Sparkles className="h-4 w-4 text-primary" /> Gemini API key
-            </CardTitle>
-            <p className="mt-0.5 text-[13px] text-muted-foreground">
-              Dipakai untuk sortir pesanan dengan AI. Key disimpan terenkripsi (AES-256-GCM) di
-              server dan tidak pernah ditampilkan lagi.
-            </p>
-          </CardHeader>
-          <CardBody className="space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-muted/40 px-3 py-2">
-              <div className="flex items-center gap-2 text-[13px]">
-                <KeyRound className="h-4 w-4 text-muted-foreground" />
-                {me.hasGeminiKey ? (
-                  <>
-                    <CheckCircle2 className="h-4 w-4 text-success" />
-                    <span className="font-medium text-success">Tersimpan</span>
-                  </>
-                ) : (
-                  <span className="text-muted-foreground">Belum ada key</span>
-                )}
-              </div>
-              {me.hasGeminiKey ? (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  className="text-destructive hover:bg-destructive/10"
-                  onClick={() => setConfirmDelete(true)}
-                >
-                  <Trash2 className="h-3.5 w-3.5" /> Hapus key
-                </Button>
-              ) : null}
-            </div>
-
-            <Field label={me.hasGeminiKey ? "Ganti API key" : "Tambah API key"}>
-              <Input
-                type="password"
-                placeholder="AIza…"
-                autoComplete="off"
-                value={geminiKey}
-                onChange={(event) => setGeminiKey(event.target.value)}
-              />
-            </Field>
-            <FormError>{geminiError}</FormError>
-            <p className="text-2xs text-muted-foreground">
-              Buat key di Google AI Studio. Key hanya dikirim ke server saat disimpan.
-            </p>
-          </CardBody>
-          <CardFooter className="justify-end">
-            <Button
-              size="sm"
-              disabled={geminiKey.trim().length < 20}
-              loading={geminiMutation.isPending}
-              onClick={() => {
-                setGeminiError(null);
-                geminiMutation.mutate(geminiKey.trim());
-              }}
-            >
-              Simpan key
-            </Button>
-          </CardFooter>
-        </Card>
-      ) : null}
-
-      <Dialog
-        open={confirmDelete}
-        onClose={() => setConfirmDelete(false)}
-        title="Hapus Gemini API key?"
-        description="Sortir dengan AI tidak bisa dipakai sampai key baru diisi."
-      >
-        <div className="flex justify-end gap-2">
-          <Button variant="outline" onClick={() => setConfirmDelete(false)}>
-            Batal
-          </Button>
-          <Button
-            variant="danger"
-            loading={deleteGeminiMutation.isPending}
-            onClick={() => deleteGeminiMutation.mutate()}
-          >
-            Hapus key
-          </Button>
-        </div>
-      </Dialog>
     </div>
   );
 }

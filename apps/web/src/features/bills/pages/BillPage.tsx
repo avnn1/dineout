@@ -165,7 +165,7 @@ function BillBuilder({ summaryId }: { summaryId: string }) {
         <CardHeader>
           <CardTitle>Harga item</CardTitle>
           <p className="mt-0.5 text-[13px] text-muted-foreground">
-            <span className="nums">{prices.length}</span> item dari rekap {summary.source === "gemini" ? "AI" : "manual"}.
+            <span className="nums">{prices.length}</span> item dari rekap manual.
           </p>
         </CardHeader>
         <CardBody className="space-y-3">

@@ -1,5 +1,5 @@
 import type { GroupRole, Vote } from "@prisma/client";
-import { resolveVoteWinner, voteStatusAt } from "@dineout/shared";
+import { resolveVoteWinner, tallyVotes, voteStatusAt } from "@dineout/shared";
 import { prisma } from "../db/prisma.js";
 import { forbidden, notFound } from "../lib/errors.js";
 
@@ -45,7 +45,14 @@ export function voteImageUrl(path: string | null): string | null {
 }
 
 export type VoteWithOptions = Vote & {
-  options?: Array<{ id: string; name: string; mapsUrl: string; sortOrder: number }>;
+  options?: Array<{
+    id: string;
+    name: string;
+    mapsUrl: string;
+    sortOrder: number;
+    eliminatedRound: number | null;
+    eliminatedVoteCount: number | null;
+  }>;
   ballots?: Array<{ optionId: string; userId: string }>;
 };
 
@@ -58,22 +65,25 @@ export function serializeVote(
     (a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name),
   );
   const ballots = vote.ballots ?? [];
+  const ballotOptionIds = ballots.map((ballot) => ballot.optionId);
+  const activeOptions = options.filter((option) => option.eliminatedRound === null);
+  const activeOptionIds = activeOptions.map((option) => option.id);
   const menuUploaded = Boolean(vote.menuText || vote.menuImagePath);
+  const now = new Date();
   const winnerOptionId = resolveVoteWinner(
-    new Date(),
+    now,
     vote.voteDeadline,
-    options.map((option) => option.id),
-    ballots.map((ballot) => ballot.optionId),
+    activeOptionIds,
+    ballotOptionIds,
     vote.winnerOptionId,
   );
   const winner = winnerOptionId
     ? options.find((option) => option.id === winnerOptionId) ?? null
     : null;
 
-  const countMap = new Map<string, number>();
-  for (const ballot of ballots) {
-    countMap.set(ballot.optionId, (countMap.get(ballot.optionId) ?? 0) + 1);
-  }
+  const { leaders, counts } = tallyVotes(activeOptionIds, ballotOptionIds);
+  const needsRunoff =
+    now.getTime() >= vote.voteDeadline.getTime() && !winnerOptionId && !menuUploaded;
 
   return {
     id: vote.id,
@@ -85,15 +95,22 @@ export function serializeVote(
     menuUploaded,
     voteDeadline: vote.voteDeadline.toISOString(),
     orderDeadline: vote.orderDeadline?.toISOString() ?? null,
-    status: voteStatusAt(new Date(), vote.voteDeadline, vote.orderDeadline, menuUploaded),
+    status: voteStatusAt(now, vote.voteDeadline, vote.orderDeadline, menuUploaded),
+    round: vote.round,
     options: options.map((option) => ({
       id: option.id,
       name: option.name,
       mapsUrl: option.mapsUrl,
-      voteCount: countMap.get(option.id) ?? 0,
+      voteCount:
+        option.eliminatedRound === null
+          ? counts.get(option.id) ?? 0
+          : option.eliminatedVoteCount ?? 0,
       isWinner: option.id === winnerOptionId,
+      eliminatedRound: option.eliminatedRound,
     })),
+    leaders,
     winnerOptionId,
+    needsRunoff,
     myOptionId: extras.userId
       ? ballots.find((ballot) => ballot.userId === extras.userId)?.optionId ?? null
       : null,
