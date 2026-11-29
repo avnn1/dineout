@@ -35,6 +35,19 @@ export function nowJakartaInput(): string {
   return formatInTimeZone(new Date(), TIMEZONE, "yyyy-MM-dd'T'HH:mm");
 }
 
+/** Nilai datetime-local untuk `date`, dibulatkan ke menit. */
+export function jakartaInputAt(date: Date): string {
+  return formatInTimeZone(date, TIMEZONE, "yyyy-MM-dd'T'HH:mm");
+}
+
+export function defaultVoteDeadline(): string {
+  return jakartaInputAt(new Date(Date.now() + 2 * 60 * 60 * 1000));
+}
+
+export function defaultOrderDeadline(): string {
+  return jakartaInputAt(new Date(Date.now() + 5 * 60 * 60 * 1000));
+}
+
 export function fromJakartaInput(value: string): string {
   // datetime-local tidak membawa zona; perlakukan sebagai waktu Asia/Jakarta.
   return new Date(`${value}:00+07:00`).toISOString();

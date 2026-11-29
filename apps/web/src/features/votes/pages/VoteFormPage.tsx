@@ -1,38 +1,65 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, CalendarClock, ImagePlus, MapPin, Store, X } from "lucide-react";
-import { useForm } from "react-hook-form";
+import { ArrowLeft, CalendarClock, MapPin, Plus, Store, Trash2 } from "lucide-react";
+import { useFieldArray, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { mapsUrlSchema, LIMITS } from "@dineout/shared";
-import { useVote, useCreateVote, useUpdateVote } from "../queries";
+import { LIMITS, mapsUrlSchema } from "@dineout/shared";
+import { useCreateVote, useUpdateVote, useVote } from "../queries";
 import { useGroup } from "../../groups/queries";
 import { Button } from "../../../components/ui/button";
 import { Card, CardBody, CardHeader, CardTitle } from "../../../components/ui/card";
-import { Field, FormError, Input, Textarea } from "../../../components/ui/form";
+import { Field, FormError, Input } from "../../../components/ui/form";
 import { LoadingBlock } from "../../../components/ui/feedback";
 import { errorMessage } from "../../../lib/api";
-import { fromJakartaInput, toJakartaInput } from "../../../lib/utils";
+import {
+  defaultVoteDeadline,
+  fromJakartaInput,
+  toJakartaInput,
+} from "../../../lib/utils";
 import { toast } from "../../../lib/store";
+
+const optionSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(LIMITS.storeName.min, "Nama tempat minimal 2 karakter")
+    .max(LIMITS.storeName.max, "Nama tempat maksimal 150 karakter"),
+  mapsUrl: mapsUrlSchema,
+});
 
 const schema = z
   .object({
-    storeName: z
+    options: z
+      .array(optionSchema)
+      .min(2, "Tambahkan minimal 2 tempat makan")
+      .max(10, "Maksimal 10 tempat makan")
+      .superRefine((options, ctx) => {
+        const seen = new Set<string>();
+        options.forEach((option, index) => {
+          const key = option.name.trim().toLowerCase();
+          if (seen.has(key)) {
+            ctx.addIssue({
+              code: z.ZodIssueCode.custom,
+              message: "Nama tempat tidak boleh sama",
+              path: [index, "name"],
+            });
+          }
+          seen.add(key);
+        });
+      }),
+    voteDeadline: z
       .string()
-      .trim()
-      .min(LIMITS.storeName.min, "Nama toko minimal 2 karakter")
-      .max(LIMITS.storeName.max, "Nama toko maksimal 150 karakter"),
-    mapsUrl: mapsUrlSchema,
-    menuText: z.string().max(LIMITS.menuText, "Teks menu terlalu panjang"),
-    voteDeadline: z.string().min(1, "Batas voting wajib diisi"),
-    orderDeadline: z.string().min(1, "Batas isi form wajib diisi"),
-  })
-  .refine((value) => new Date(value.orderDeadline) > new Date(value.voteDeadline), {
-    message: "Batas isi form harus setelah batas voting",
-    path: ["orderDeadline"],
+      .min(1, "Batas voting wajib diisi")
+      .refine(
+        (value) => new Date(fromJakartaInput(value)) > new Date(),
+        "Batas voting harus setelah waktu sekarang",
+      ),
   });
 
 type Values = z.infer<typeof schema>;
+
+const emptyOption = { name: "", mapsUrl: "" };
 
 export function VoteFormPage() {
   const { groupId, voteId } = useParams<{ groupId?: string; voteId?: string }>();
@@ -45,50 +72,28 @@ export function VoteFormPage() {
   const createMutation = useCreateVote(activeGroupId ?? "");
   const updateMutation = useUpdateVote(voteId ?? "");
 
-  const [imageFile, setImageFile] = useState<File | null>(null);
-  const [imagePreview, setImagePreview] = useState<string | null>(null);
-  const [removeImage, setRemoveImage] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
   const vote = voteQuery.data?.vote;
   const role = groupQuery.data?.group.role ?? voteQuery.data?.role;
   const canManage = role === "admin" || role === "mod";
+  const hasVotes = (vote?.totalVotes ?? 0) > 0;
 
   const form = useForm<Values>({
     resolver: zodResolver(schema),
     defaultValues: {
-      storeName: "",
-      mapsUrl: "",
-      menuText: "",
-      voteDeadline: "",
-      orderDeadline: "",
+      options: [emptyOption, emptyOption],
+      voteDeadline: defaultVoteDeadline(),
     },
   });
+  const { fields, append, remove } = useFieldArray({ control: form.control, name: "options" });
 
   useEffect(() => {
     if (isEdit && vote) {
       form.reset({
-        storeName: vote.storeName,
-        mapsUrl: vote.mapsUrl,
-        menuText: vote.menuText ?? "",
+        options: vote.options.map((option) => ({ name: option.name, mapsUrl: option.mapsUrl })),
         voteDeadline: toJakartaInput(vote.voteDeadline),
-        orderDeadline: toJakartaInput(vote.orderDeadline),
       });
     }
   }, [isEdit, vote, form]);
-
-  useEffect(() => {
-    if (!imageFile) {
-      setImagePreview(null);
-      return;
-    }
-    const url = URL.createObjectURL(imageFile);
-    setImagePreview(url);
-    return () => URL.revokeObjectURL(url);
-  }, [imageFile]);
-
-  const existingImage = !removeImage && vote?.menuImageUrl ? vote.menuImageUrl : null;
-  const hasMenu = Boolean(form.watch("menuText")?.trim()) || Boolean(imageFile) || Boolean(existingImage);
 
   const title = useMemo(() => (isEdit ? "Edit voting" : "Buat voting"), [isEdit]);
 
@@ -101,7 +106,10 @@ export function VoteFormPage() {
   if (isEdit && vote && vote.status !== "open") {
     return (
       <div className="space-y-4">
-        <Link to={`/votes/${vote.id}`} className="inline-flex items-center gap-1.5 text-[13px] text-muted-foreground hover:text-foreground">
+        <Link
+          to={`/votes/${vote.id}`}
+          className="inline-flex items-center gap-1.5 text-[13px] text-muted-foreground hover:text-foreground"
+        >
           <ArrowLeft className="h-3.5 w-3.5" /> Kembali ke voting
         </Link>
         <FormError>Batas voting sudah lewat, voting ini tidak bisa diedit lagi.</FormError>
@@ -110,43 +118,37 @@ export function VoteFormPage() {
   }
 
   const onSubmit = (values: Values) => {
-    setError(null);
-    if (!hasMenu) {
-      setError("Isi teks menu atau unggah screenshot menu");
-      return;
-    }
     if (!activeGroupId) return;
 
     const payload = {
-      storeName: values.storeName,
-      mapsUrl: values.mapsUrl,
-      menuText: values.menuText,
+      options: values.options,
       voteDeadline: fromJakartaInput(values.voteDeadline),
-      orderDeadline: fromJakartaInput(values.orderDeadline),
-      menuImage: imageFile,
-      removeMenuImage: removeImage,
     };
 
     if (isEdit && voteId) {
-      updateMutation.mutate(payload, {
-        onSuccess: () => {
-          toast("Voting diperbarui", { variant: "success" });
-          navigate(`/votes/${voteId}`);
+      updateMutation.mutate(
+        { ...payload, options: hasVotes ? undefined : payload.options },
+        {
+          onSuccess: () => {
+            toast("Voting diperbarui", { variant: "success" });
+            navigate(`/votes/${voteId}`);
+          },
+          onError: (err) => form.setError("root", { message: errorMessage(err) }),
         },
-        onError: (err) => setError(errorMessage(err)),
-      });
+      );
     } else {
       createMutation.mutate(payload, {
         onSuccess: (data) => {
           toast("Voting dibuat", { variant: "success" });
           navigate(`/votes/${data.vote.id}`);
         },
-        onError: (err) => setError(errorMessage(err)),
+        onError: (err) => form.setError("root", { message: errorMessage(err) }),
       });
     }
   };
 
   const busy = createMutation.isPending || updateMutation.isPending;
+  const optionsError = form.formState.errors.options;
 
   return (
     <form className="space-y-5" onSubmit={form.handleSubmit(onSubmit)}>
@@ -159,7 +161,8 @@ export function VoteFormPage() {
         </Link>
         <h1 className="mt-2 text-xl font-semibold tracking-tight">{title}</h1>
         <p className="mt-1 text-[13px] text-muted-foreground">
-          Anggota memilih setelah batas voting, lalu mengisi pesanan sebelum batas isi form.
+          Anggota memilih satu tempat sebelum batas voting. Tempat dengan suara terbanyak
+          otomatis menjadi tempat pesanan.
         </p>
       </div>
 
@@ -168,91 +171,83 @@ export function VoteFormPage() {
           <CardTitle className="flex items-center gap-2">
             <Store className="h-4 w-4 text-primary" /> Tempat makan
           </CardTitle>
-        </CardHeader>
-        <CardBody className="space-y-3.5">
-          <Field label="Nama toko" error={form.formState.errors.storeName?.message}>
-            <Input placeholder="Contoh: Warung Nasi Ibu Sari" {...form.register("storeName")} />
-          </Field>
-          <Field
-            label="Link Google Maps"
-            hint="Buka di aplikasi Maps"
-            error={form.formState.errors.mapsUrl?.message}
-          >
-            <div className="relative">
-              <MapPin className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                className="pl-9"
-                placeholder="https://maps.app.goo.gl/…"
-                inputMode="url"
-                {...form.register("mapsUrl")}
-              />
-            </div>
-          </Field>
-        </CardBody>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <ImagePlus className="h-4 w-4 text-primary" /> Menu
-          </CardTitle>
           <p className="mt-0.5 text-[13px] text-muted-foreground">
-            Isi minimal salah satu: teks menu atau screenshot.
+            Isi minimal 2 tempat. Menu diunggah setelah tempat pemenang diketahui.
           </p>
         </CardHeader>
         <CardBody className="space-y-3.5">
-          <Field
-            label="Teks menu"
-            hint={`${form.watch("menuText")?.length ?? 0}/${LIMITS.menuText}`}
-            error={form.formState.errors.menuText?.message}
-          >
-            <Textarea
-              rows={7}
-              placeholder={"Makanan:\n- Nasi Goreng 25.000\n\nMinuman:\n- Es Teh 5.000"}
-              {...form.register("menuText")}
-            />
-          </Field>
+          {hasVotes ? (
+            <div className="rounded-md border border-border bg-muted/40 px-3 py-2 text-[13px] text-muted-foreground">
+              Anggota sudah mulai memilih, jadi daftar tempat tidak bisa diubah. Anda masih bisa
+              mengubah batas voting.
+            </div>
+          ) : null}
 
-          <Field label="Screenshot menu" hint="JPG/PNG, maks 5 MB">
-            {imagePreview || existingImage ? (
-              <div className="relative overflow-hidden rounded-md border border-border">
-                <img
-                  src={imagePreview ?? existingImage ?? ""}
-                  alt="Preview menu"
-                  className="max-h-64 w-full object-contain bg-muted/40"
-                />
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="icon"
-                  className="absolute right-2 top-2 h-7 w-7"
-                  onClick={() => {
-                    setImageFile(null);
-                    setRemoveImage(true);
-                  }}
-                  aria-label="Hapus gambar"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </Button>
+          {fields.map((field, index) => {
+            const optionErrors = optionsError?.[index];
+            return (
+              <div key={field.id} className="rounded-md border border-border p-3">
+                <div className="mb-2 flex items-center justify-between">
+                  <p className="text-2xs font-semibold uppercase tracking-wide text-muted-foreground">
+                    Tempat {index + 1}
+                  </p>
+                  {fields.length > 2 ? (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="h-7 px-2 text-muted-foreground"
+                      onClick={() => remove(index)}
+                      disabled={hasVotes}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" /> Hapus
+                    </Button>
+                  ) : null}
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <Field label="Nama tempat" error={optionErrors?.name?.message}>
+                    <Input
+                      placeholder={index === 0 ? "Warung Nasi Ibu Sari" : "Nama tempat lain"}
+                      disabled={hasVotes}
+                      {...form.register(`options.${index}.name`)}
+                    />
+                  </Field>
+                  <Field
+                    label="Link Google Maps"
+                    hint="Buka di aplikasi Maps"
+                    error={optionErrors?.mapsUrl?.message}
+                  >
+                    <div className="relative">
+                      <MapPin className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                      <Input
+                        className="pl-9"
+                        placeholder="https://maps.app.goo.gl/…"
+                        inputMode="url"
+                        disabled={hasVotes}
+                        {...form.register(`options.${index}.mapsUrl`)}
+                      />
+                    </div>
+                  </Field>
+                </div>
               </div>
-            ) : (
-              <label className="flex cursor-pointer flex-col items-center justify-center gap-1 rounded-md border border-dashed border-border bg-muted/30 px-4 py-6 text-center transition-colors hover:border-primary/40">
-                <ImagePlus className="h-5 w-5 text-muted-foreground" />
-                <span className="text-[13px] font-medium">Pilih gambar menu</span>
-                <span className="text-2xs text-muted-foreground">Gambar dikompres otomatis</span>
-                <input
-                  type="file"
-                  accept="image/*"
-                  className="hidden"
-                  onChange={(event) => {
-                    const file = event.target.files?.[0] ?? null;
-                    setImageFile(file);
-                    setRemoveImage(false);
-                  }}
-                />
-              </label>
-            )}
-          </Field>
+            );
+          })}
+
+          {typeof optionsError?.message === "string" ? (
+            <p className="text-[13px] text-destructive">{optionsError.message}</p>
+          ) : null}
+
+          {fields.length < 10 ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => append(emptyOption)}
+              disabled={hasVotes}
+            >
+              <Plus className="h-3.5 w-3.5" /> Tambah tempat
+            </Button>
+          ) : null}
         </CardBody>
       </Card>
 
@@ -262,20 +257,20 @@ export function VoteFormPage() {
             <CalendarClock className="h-4 w-4 text-primary" /> Batas waktu
           </CardTitle>
           <p className="mt-0.5 text-[13px] text-muted-foreground">
-            Waktu Asia/Jakarta (WIB). Deadline diperiksa di server.
+            Waktu Asia/Jakarta (WIB). Setelah batas ini, pemenang ditentukan otomatis.
           </p>
         </CardHeader>
-        <CardBody className="grid gap-3.5 sm:grid-cols-2">
+        <CardBody>
           <Field label="Batas voting" error={form.formState.errors.voteDeadline?.message}>
-            <Input type="datetime-local" {...form.register("voteDeadline")} />
-          </Field>
-          <Field label="Batas isi form" error={form.formState.errors.orderDeadline?.message}>
-            <Input type="datetime-local" {...form.register("orderDeadline")} />
+            <Input
+              type="datetime-local"
+              {...form.register("voteDeadline")}
+            />
           </Field>
         </CardBody>
       </Card>
 
-      <FormError>{error}</FormError>
+      <FormError>{form.formState.errors.root?.message}</FormError>
 
       <div className="flex items-center justify-end gap-2">
         <Button

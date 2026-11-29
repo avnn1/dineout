@@ -32,6 +32,7 @@ export function Badge({
 
 const statusMap: Record<VoteStatus, { label: string; variant: Variant }> = {
   open: { label: "Voting", variant: "warning" },
+  pending: { label: "Menunggu menu", variant: "warning" },
   ordering: { label: "Isi pesanan", variant: "primary" },
   closed: { label: "Selesai", variant: "neutral" },
 };

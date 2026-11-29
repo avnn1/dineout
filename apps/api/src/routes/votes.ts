@@ -1,8 +1,11 @@
 import { Router } from "express";
 import {
+  castBallotSchema,
   createVoteSchema,
+  resolveVoteWinner,
   submitOrderSchema,
   updateVoteSchema,
+  uploadVoteMenuSchema,
   voteStatusAt,
 } from "@dineout/shared";
 import { prisma } from "../db/prisma.js";
@@ -21,6 +24,16 @@ function parseDeadline(value: string, label: string): Date {
   return date;
 }
 
+async function loadVoteDetail(voteId: string) {
+  return prisma.vote.findUniqueOrThrow({
+    where: { id: voteId },
+    include: {
+      options: true,
+      ballots: { select: { optionId: true, userId: true } },
+    },
+  });
+}
+
 /* -------------------------------------------------- daftar & buat voting */
 
 router.get("/groups/:groupId/votes", requireGroupMember(), async (req, res, next) => {
@@ -32,12 +45,15 @@ router.get("/groups/:groupId/votes", requireGroupMember(), async (req, res, next
       include: {
         _count: { select: { orders: true } },
         orders: { where: { userId }, select: { id: true } },
+        options: true,
+        ballots: { select: { optionId: true, userId: true } },
       },
     });
 
     res.json({
       votes: votes.map((v) =>
         serializeVote(v, {
+          userId,
           orderCount: v._count.orders,
           hasMyOrder: v.orders.length > 0,
         }),
@@ -52,43 +68,48 @@ router.post(
   "/groups/:groupId/votes",
   requireGroupMember(),
   requireGroupRole("admin", "mod"),
-  uploadMenuImage.single("menuImage"),
   async (req, res, next) => {
-    let savedImage: string | null = null;
     try {
+      const user = req.currentUser!;
       const input = createVoteSchema.parse(req.body);
-      const menuText = input.menuText?.trim() || null;
-      if (!menuText && !req.file) {
-        throw badRequest("Isi teks menu atau unggah screenshot menu");
-      }
-
       const voteDeadline = parseDeadline(input.voteDeadline, "Batas voting");
-      const orderDeadline = parseDeadline(input.orderDeadline, "Batas isi form");
-      const now = new Date();
-      if (voteDeadline <= now) throw badRequest("Batas voting harus setelah waktu sekarang");
-      if (orderDeadline <= voteDeadline) {
-        throw badRequest("Batas isi form harus setelah batas voting");
+      if (voteDeadline <= new Date()) {
+        throw badRequest("Batas voting harus setelah waktu sekarang");
       }
 
-      if (req.file) savedImage = await saveMenuImage(req.file.buffer);
-
-      const vote = await prisma.vote.create({
-        data: {
-          id: randomId(),
-          groupId: req.params.groupId,
-          storeName: input.storeName,
-          mapsUrl: input.mapsUrl,
-          menuText,
-          menuImagePath: savedImage,
-          voteDeadline,
-          orderDeadline,
-          createdBy: req.currentUser!.id,
-        },
+      const vote = await prisma.$transaction(async (tx) => {
+        const voteId = randomId();
+        await tx.vote.create({
+          data: {
+            id: voteId,
+            groupId: req.params.groupId,
+            // Nama toko diisi otomatis setelah pemenang voting diketahui.
+            storeName: "Voting tempat makan",
+            mapsUrl: "https://maps.google.com",
+            voteDeadline,
+            createdBy: user.id,
+          },
+        });
+        await tx.voteOption.createMany({
+          data: input.options.map((option, index) => ({
+            id: randomId(),
+            voteId,
+            name: option.name,
+            mapsUrl: option.mapsUrl,
+            sortOrder: index,
+          })),
+        });
+        return tx.vote.findUniqueOrThrow({
+          where: { id: voteId },
+          include: {
+            options: true,
+            ballots: { select: { optionId: true, userId: true } },
+          },
+        });
       });
 
-      res.status(201).json({ vote: serializeVote(vote) });
+      res.status(201).json({ vote: serializeVote(vote, { userId: user.id }) });
     } catch (err) {
-      if (savedImage) await deleteMenuImage(savedImage);
       next(err);
     }
   },
@@ -96,14 +117,22 @@ router.post(
 
 router.get("/votes/:id", async (req, res, next) => {
   try {
-    const { vote, role } = await getVoteAccess(req.currentUser!.id, req.params.id);
-    const orderCount = await prisma.voteOrder.count({ where: { voteId: vote.id } });
-    const mine = await prisma.voteOrder.findUnique({
-      where: { voteId_userId: { voteId: vote.id, userId: req.currentUser!.id } },
-      select: { id: true },
-    });
+    const userId = req.currentUser!.id;
+    const { vote, role } = await getVoteAccess(userId, req.params.id);
+    const [detail, orderCount, mine] = await Promise.all([
+      loadVoteDetail(vote.id),
+      prisma.voteOrder.count({ where: { voteId: vote.id } }),
+      prisma.voteOrder.findUnique({
+        where: { voteId_userId: { voteId: vote.id, userId } },
+        select: { id: true },
+      }),
+    ]);
     res.json({
-      vote: serializeVote(vote, { orderCount, hasMyOrder: Boolean(mine) }),
+      vote: serializeVote(detail, {
+        userId,
+        orderCount,
+        hasMyOrder: Boolean(mine),
+      }),
       role,
     });
   } catch (err) {
@@ -111,9 +140,7 @@ router.get("/votes/:id", async (req, res, next) => {
   }
 });
 
-router.patch("/votes/:id", uploadMenuImage.single("menuImage"), async (req, res, next) => {
-  let savedImage: string | null = null;
-  let oldImage: string | null = null;
+router.patch("/votes/:id", async (req, res, next) => {
   try {
     const user = req.currentUser!;
     const { vote, role } = await getVoteAccess(user.id, req.params.id);
@@ -124,36 +151,145 @@ router.patch("/votes/:id", uploadMenuImage.single("menuImage"), async (req, res,
       throw badRequest("Batas voting sudah lewat, voting tidak bisa diedit");
     }
 
-    if (typeof req.body.removeMenuImage === "string") {
-      req.body.removeMenuImage = req.body.removeMenuImage === "true";
-    }
     const input = updateVoteSchema.parse(req.body);
-
     const voteDeadline = input.voteDeadline
       ? parseDeadline(input.voteDeadline, "Batas voting")
       : vote.voteDeadline;
-    const orderDeadline = input.orderDeadline
-      ? parseDeadline(input.orderDeadline, "Batas isi form")
-      : vote.orderDeadline;
-    if (orderDeadline <= voteDeadline) {
-      throw badRequest("Batas isi form harus setelah batas voting");
-    }
     if (input.voteDeadline && voteDeadline <= new Date()) {
       throw badRequest("Batas voting baru harus setelah waktu sekarang");
     }
 
-    const menuText =
-      input.menuText === undefined ? vote.menuText : input.menuText.trim() || null;
-    let menuImagePath = vote.menuImagePath;
-    if (input.removeMenuImage) {
-      oldImage = menuImagePath;
-      menuImagePath = null;
+    if (input.options) {
+      const ballotCount = await prisma.voteBallot.count({ where: { voteId: vote.id } });
+      if (ballotCount > 0) {
+        throw badRequest("Tempat tidak bisa diubah karena anggota sudah mulai memilih");
+      }
     }
+
+    await prisma.$transaction(async (tx) => {
+      if (input.options) {
+        await tx.voteOption.deleteMany({ where: { voteId: vote.id } });
+        await tx.voteOption.createMany({
+          data: input.options!.map((option, index) => ({
+            id: randomId(),
+            voteId: vote.id,
+            name: option.name,
+            mapsUrl: option.mapsUrl,
+            sortOrder: index,
+          })),
+        });
+      }
+      await tx.vote.update({
+        where: { id: vote.id },
+        data: { voteDeadline, updatedBy: user.id },
+      });
+    });
+
+    const updated = await loadVoteDetail(vote.id);
+    res.json({ vote: serializeVote(updated, { userId: user.id }) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/* ------------------------------------------------------------ suara tempat */
+
+router.put("/votes/:id/ballot", async (req, res, next) => {
+  try {
+    const userId = req.currentUser!.id;
+    const { vote } = await getVoteAccess(userId, req.params.id);
+    if (new Date() >= vote.voteDeadline) {
+      throw badRequest("Batas voting sudah lewat, pilihan tidak bisa diubah");
+    }
+
+    const input = castBallotSchema.parse(req.body);
+    const option = await prisma.voteOption.findFirst({
+      where: { id: input.optionId, voteId: vote.id },
+      select: { id: true },
+    });
+    if (!option) throw badRequest("Tempat tidak ditemukan pada voting ini");
+
+    await prisma.voteBallot.upsert({
+      where: { voteId_userId: { voteId: vote.id, userId } },
+      create: { id: randomId(), voteId: vote.id, optionId: option.id, userId },
+      update: { optionId: option.id },
+    });
+
+    const updated = await loadVoteDetail(vote.id);
+    res.json({ vote: serializeVote(updated, { userId }) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.delete("/votes/:id/ballot", async (req, res, next) => {
+  try {
+    const userId = req.currentUser!.id;
+    const { vote } = await getVoteAccess(userId, req.params.id);
+    if (new Date() >= vote.voteDeadline) {
+      throw badRequest("Batas voting sudah lewat, pilihan tidak bisa diubah");
+    }
+
+    await prisma.voteBallot.deleteMany({ where: { voteId: vote.id, userId } });
+    const updated = await loadVoteDetail(vote.id);
+    res.json({ vote: serializeVote(updated, { userId }) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/* --------------------------------------------------- menu tempat pemenang */
+
+router.put("/votes/:id/menu", uploadMenuImage.single("menuImage"), async (req, res, next) => {
+  let savedImage: string | null = null;
+  let oldImage: string | null = null;
+  try {
+    const user = req.currentUser!;
+    const { vote, role } = await getVoteAccess(user.id, req.params.id);
+    if (role !== "admin" && role !== "mod") {
+      throw forbidden("Role Anda tidak diizinkan untuk aksi ini");
+    }
+    const now = new Date();
+    if (now < vote.voteDeadline) {
+      throw badRequest("Menu diunggah setelah batas voting dan tempat pemenang ditentukan");
+    }
+    const menuUploaded = Boolean(vote.menuText || vote.menuImagePath);
+    if (menuUploaded && vote.orderDeadline && now >= vote.orderDeadline) {
+      throw badRequest("Voting ini sudah selesai");
+    }
+
+    const input = uploadVoteMenuSchema.parse(req.body);
+    const orderDeadline = parseDeadline(input.orderDeadline, "Batas isi form");
+    if (orderDeadline <= now) {
+      throw badRequest("Batas isi form harus setelah waktu sekarang");
+    }
+
+    const detail = await loadVoteDetail(vote.id);
+    const optionIds = detail.options.map((option) => option.id);
+    const autoWinner = resolveVoteWinner(
+      now,
+      detail.voteDeadline,
+      optionIds,
+      detail.ballots.map((ballot) => ballot.optionId),
+      detail.winnerOptionId,
+    );
+    const winnerOptionId = input.winnerOptionId ?? autoWinner;
+    if (!winnerOptionId) {
+      throw badRequest(
+        optionIds.length === 0
+          ? "Voting ini belum punya tempat pilihan"
+          : "Suara masih seri. Pilih tempat pemenang terlebih dahulu",
+      );
+    }
+    const winner = detail.options.find((option) => option.id === winnerOptionId);
+    if (!winner) throw badRequest("Tempat pemenang tidak ditemukan pada voting ini");
+
+    const menuText = input.menuText?.trim() || null;
     if (req.file) {
       savedImage = await saveMenuImage(req.file.buffer);
-      oldImage = menuImagePath;
-      menuImagePath = savedImage;
+      oldImage = detail.menuImagePath;
     }
+    const menuImagePath = savedImage ?? detail.menuImagePath;
     if (!menuText && !menuImagePath) {
       throw badRequest("Isi teks menu atau unggah screenshot menu");
     }
@@ -161,18 +297,22 @@ router.patch("/votes/:id", uploadMenuImage.single("menuImage"), async (req, res,
     const updated = await prisma.vote.update({
       where: { id: vote.id },
       data: {
-        storeName: input.storeName ?? vote.storeName,
-        mapsUrl: input.mapsUrl ?? vote.mapsUrl,
+        storeName: winner.name,
+        mapsUrl: winner.mapsUrl,
+        winnerOptionId: winner.id,
         menuText,
         menuImagePath,
-        voteDeadline,
         orderDeadline,
         updatedBy: user.id,
+      },
+      include: {
+        options: true,
+        ballots: { select: { optionId: true, userId: true } },
       },
     });
 
     if (oldImage && oldImage !== menuImagePath) await deleteMenuImage(oldImage);
-    res.json({ vote: serializeVote(updated) });
+    res.json({ vote: serializeVote(updated, { userId: user.id }) });
   } catch (err) {
     if (savedImage) await deleteMenuImage(savedImage);
     next(err);
@@ -185,12 +325,15 @@ router.get("/votes/:id/orders/me", async (req, res, next) => {
   try {
     const userId = req.currentUser!.id;
     const { vote } = await getVoteAccess(userId, req.params.id);
-    const order = await prisma.voteOrder.findUnique({
-      where: { voteId_userId: { voteId: vote.id, userId } },
-      include: { items: true },
-    });
+    const [detail, order] = await Promise.all([
+      loadVoteDetail(vote.id),
+      prisma.voteOrder.findUnique({
+        where: { voteId_userId: { voteId: vote.id, userId } },
+        include: { items: true },
+      }),
+    ]);
     res.json({
-      vote: serializeVote(vote),
+      vote: serializeVote(detail, { userId }),
       order: order
         ? {
             id: order.id,
@@ -214,13 +357,18 @@ router.get("/votes/:id/orders/me", async (req, res, next) => {
 router.put("/votes/:id/orders/me", async (req, res, next) => {
   try {
     const userId = req.currentUser!.id;
-    const { vote, role } = await getVoteAccess(userId, req.params.id);
-    if (role !== "admin" && role !== "mod" && role !== "member") {
-      throw forbidden();
-    }
-    const status = voteStatusAt(new Date(), vote.voteDeadline, vote.orderDeadline);
+    const { vote } = await getVoteAccess(userId, req.params.id);
+    const status = voteStatusAt(
+      new Date(),
+      vote.voteDeadline,
+      vote.orderDeadline,
+      Boolean(vote.menuText || vote.menuImagePath),
+    );
     if (status === "open") {
       throw badRequest("Form pesanan dibuka setelah batas voting lewat");
+    }
+    if (status === "pending") {
+      throw badRequest("Menu belum diunggah. Form pesanan dibuka setelah admin mengunggah menu");
     }
     if (status === "closed") {
       throw badRequest("Batas isi form sudah lewat");
@@ -297,14 +445,17 @@ router.get("/votes/:id/orders", async (req, res, next) => {
       where: { groupId: vote.groupId },
       include: { user: { select: { id: true, displayName: true } } },
     });
-    const orders = await prisma.voteOrder.findMany({
-      where: { voteId: vote.id },
-      include: {
-        user: { select: { id: true, displayName: true } },
-        items: true,
-      },
-      orderBy: { submittedAt: "asc" },
-    });
+    const [detail, orders] = await Promise.all([
+      loadVoteDetail(vote.id),
+      prisma.voteOrder.findMany({
+        where: { voteId: vote.id },
+        include: {
+          user: { select: { id: true, displayName: true } },
+          items: true,
+        },
+        orderBy: { submittedAt: "asc" },
+      }),
+    ]);
 
     const ordererIds = new Set(orders.map((o) => o.userId));
     const notOrdered = members
@@ -326,7 +477,7 @@ router.get("/votes/:id/orders", async (req, res, next) => {
     );
 
     res.json({
-      vote: serializeVote(vote, { orderCount: orders.length }),
+      vote: serializeVote(detail, { userId, orderCount: orders.length }),
       orders: orders.map((o) => ({
         id: o.id,
         userId: o.userId,

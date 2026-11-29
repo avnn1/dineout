@@ -42,6 +42,7 @@ model User {
   memberships   GroupMember[]
   ownedGroups   Group[]          @relation("GroupAdmin")
   orders        VoteOrder[]
+  ballots       VoteBallot[]
   refreshTokens RefreshToken[]
   billsCreated  Bill[]           @relation("BillCreator")
   summariesMade OrderSummary[]   @relation("SummaryCreator")
@@ -86,19 +87,56 @@ model Vote {
   menuText      String?  @map("menu_text") @db.Text
   menuImagePath String?  @map("menu_image_path") @db.VarChar(255)
   voteDeadline  DateTime @map("vote_deadline")
-  orderDeadline DateTime @map("order_deadline")
+  orderDeadline DateTime? @map("order_deadline")
+  winnerOptionId String? @map("winner_option_id") @db.Char(36)
   createdBy     String   @map("created_by") @db.Char(36)
   updatedBy     String?  @map("updated_by") @db.Char(36)
   createdAt     DateTime @default(now()) @map("created_at")
   updatedAt     DateTime @default(now()) @updatedAt @map("updated_at")
 
-  group     Group            @relation(fields: [groupId], references: [id], onDelete: Cascade)
-  orders    VoteOrder[]
-  summaries OrderSummary[]
-  bills     Bill[]
+  group        Group        @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  options      VoteOption[] @relation("VoteOptions")
+  ballots      VoteBallot[]
+  winnerOption VoteOption?  @relation("VoteWinner", fields: [winnerOptionId], references: [id], onDelete: SetNull)
+  orders       VoteOrder[]
+  summaries    OrderSummary[]
+  bills        Bill[]
 
   @@index([groupId])
   @@map("votes")
+}
+
+model VoteOption {
+  id        String   @id @db.Char(36)
+  voteId    String   @map("vote_id") @db.Char(36)
+  name      String   @db.VarChar(150)
+  mapsUrl   String   @map("maps_url") @db.VarChar(500)
+  sortOrder Int      @default(0) @map("sort_order") @db.SmallInt
+  createdAt DateTime @default(now()) @map("created_at")
+
+  vote     Vote         @relation("VoteOptions", fields: [voteId], references: [id], onDelete: Cascade)
+  ballots  VoteBallot[]
+  wonVotes Vote[]       @relation("VoteWinner")
+
+  @@index([voteId])
+  @@map("vote_options")
+}
+
+model VoteBallot {
+  id        String   @id @db.Char(36)
+  voteId    String   @map("vote_id") @db.Char(36)
+  optionId  String   @map("option_id") @db.Char(36)
+  userId    String   @map("user_id") @db.Char(36)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at")
+
+  vote   Vote       @relation(fields: [voteId], references: [id], onDelete: Cascade)
+  option VoteOption @relation(fields: [optionId], references: [id], onDelete: Cascade)
+  user   User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([voteId, userId])
+  @@index([optionId])
+  @@map("vote_ballots")
 }
 
 model VoteOrder {

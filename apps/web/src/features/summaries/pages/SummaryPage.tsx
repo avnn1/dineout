@@ -127,7 +127,11 @@ export function SummaryPage() {
             {vote.storeName} ·{" "}
             <span className="nums">{ordersQuery.data?.orders.length ?? 0} pesanan masuk</span>
             {" · "}
-            {vote.status === "closed" ? "voting selesai" : "masih berjalan"}
+            {vote.status === "closed"
+              ? "voting selesai"
+              : vote.status === "pending"
+                ? "menunggu menu"
+                : "masih berjalan"}
           </p>
         </div>
         {isAdmin ? (
@@ -141,11 +145,15 @@ export function SummaryPage() {
 
       {!canEdit ? <FormError>Hanya admin dan mod yang bisa membuat rekap.</FormError> : null}
 
-      {vote.status === "open" ? (
-        <FormError>Voting masih berjalan. Rekap bisa dibuat setelah batas voting lewat.</FormError>
+      {vote.status === "open" || vote.status === "pending" ? (
+        <FormError>
+          {vote.status === "open"
+            ? "Voting masih berjalan. Rekap bisa dibuat setelah batas voting lewat."
+            : "Menu belum diunggah. Rekap bisa dibuat setelah admin membuka form pesanan."}
+        </FormError>
       ) : null}
 
-      {canEdit && vote.status !== "open" ? (
+      {canEdit && vote.status !== "open" && vote.status !== "pending" ? (
         <Card>
           <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3">
             <div>

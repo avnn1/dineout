@@ -18,26 +18,75 @@ export const LIMITS = {
   subsidy: 100_000_000,
 } as const;
 
-export const ORDER_STATUSES = ["open", "ordering", "closed"] as const;
-export type VoteStatus = (typeof ORDER_STATUSES)[number];
+export const VOTE_STATUSES = ["open", "pending", "ordering", "closed"] as const;
+export type VoteStatus = (typeof VOTE_STATUSES)[number];
 
-export type ItemType = "food" | "drink";
+export const ITEM_TYPES = ["food", "drink"] as const;
+export type ItemType = (typeof ITEM_TYPES)[number];
 
 export const ITEM_TYPE_LABEL: Record<ItemType, string> = {
   food: "Makanan",
   drink: "Minuman",
 };
 
-/** Status dihitung dari waktu server, tidak pernah dari jam perangkat. */
+/**
+ * Status dihitung dari waktu server, tidak pernah dari jam perangkat.
+ * `pending` berarti batas voting sudah lewat tetapi menu belum diunggah,
+ * sehingga form pesanan belum bisa dibuka.
+ */
 export function voteStatusAt(
   now: Date,
   voteDeadline: Date | string,
-  orderDeadline: Date | string,
+  orderDeadline: Date | string | null,
+  menuUploaded = true,
 ): VoteStatus {
   const t = now.getTime();
   if (t < new Date(voteDeadline).getTime()) return "open";
+  if (!menuUploaded || !orderDeadline) return "pending";
   if (t < new Date(orderDeadline).getTime()) return "ordering";
   return "closed";
+}
+
+/**
+ * Pemenang voting tempat:
+ * - pemenang yang sudah ditetapkan admin selalu dipakai;
+ * - selama voting berjalan belum ada pemenang;
+ * - setelah batas voting, suara terbanyak menang otomatis;
+ * - bila seri, admin harus memilih (fungsi mengembalikan null).
+ * Voting lama dengan satu tempat otomatis memakai tempat itu.
+ */
+export function resolveVoteWinner(
+  now: Date,
+  voteDeadline: Date | string,
+  optionIds: string[],
+  ballotOptionIds: string[],
+  storedWinnerId?: string | null,
+): string | null {
+  if (storedWinnerId && optionIds.includes(storedWinnerId)) return storedWinnerId;
+  if (now.getTime() < new Date(voteDeadline).getTime()) return null;
+  if (optionIds.length === 0) return null;
+  if (optionIds.length === 1) return optionIds[0];
+
+  const counts = new Map<string, number>();
+  for (const optionId of ballotOptionIds) {
+    if (!optionIds.includes(optionId)) continue;
+    counts.set(optionId, (counts.get(optionId) ?? 0) + 1);
+  }
+
+  let max = 0;
+  let leaders: string[] = [];
+  for (const optionId of optionIds) {
+    const count = counts.get(optionId) ?? 0;
+    if (count > max) {
+      max = count;
+      leaders = [optionId];
+    } else if (count === max && count > 0) {
+      leaders.push(optionId);
+    }
+  }
+
+  if (max === 0) return null;
+  return leaders.length === 1 ? leaders[0] : null;
 }
 
 export interface BillLine {

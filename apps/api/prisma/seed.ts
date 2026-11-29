@@ -76,7 +76,42 @@ async function main() {
       voteDeadline: new Date(now - 2 * HOUR),
       orderDeadline: new Date(now + 22 * HOUR),
       createdBy: admin.id,
+      options: {
+        create: [
+          {
+            id: uuid(),
+            name: "Warung Nasi Ibu Sari",
+            mapsUrl: "https://maps.google.com/?q=warung+nasi+ibu+sari",
+            sortOrder: 0,
+          },
+          {
+            id: uuid(),
+            name: "Ayam Geprek Bu Tini",
+            mapsUrl: "https://maps.google.com/?q=ayam+geprek+bu+tini",
+            sortOrder: 1,
+          },
+          {
+            id: uuid(),
+            name: "Sate Taichan Bang Jago",
+            mapsUrl: "https://maps.app.goo.gl/contohSate",
+            sortOrder: 2,
+          },
+        ],
+      },
     },
+    include: { options: { orderBy: { sortOrder: "asc" } } },
+  });
+  await prisma.vote.update({
+    where: { id: ordering.id },
+    data: { winnerOptionId: ordering.options[0].id },
+  });
+  await prisma.voteBallot.createMany({
+    data: [
+      { id: uuid(), voteId: ordering.id, optionId: ordering.options[0].id, userId: admin.id },
+      { id: uuid(), voteId: ordering.id, optionId: ordering.options[0].id, userId: members[0].id },
+      { id: uuid(), voteId: ordering.id, optionId: ordering.options[0].id, userId: members[1].id },
+      { id: uuid(), voteId: ordering.id, optionId: ordering.options[1].id, userId: members[2].id },
+    ],
   });
 
   const closed = await prisma.vote.create({
@@ -89,20 +124,112 @@ async function main() {
       voteDeadline: new Date(now - 72 * HOUR),
       orderDeadline: new Date(now - 48 * HOUR),
       createdBy: admin.id,
+      options: {
+        create: [
+          {
+            id: uuid(),
+            name: "Bakso Pak Kumis",
+            mapsUrl: "https://maps.app.goo.gl/contohBakso",
+            sortOrder: 0,
+          },
+          {
+            id: uuid(),
+            name: "Mie Ayam Pak Slamet",
+            mapsUrl: "https://maps.google.com/?q=mie+ayam+pak+slamet",
+            sortOrder: 1,
+          },
+        ],
+      },
     },
+    include: { options: { orderBy: { sortOrder: "asc" } } },
+  });
+  await prisma.vote.update({
+    where: { id: closed.id },
+    data: { winnerOptionId: closed.options[0].id },
+  });
+  await prisma.voteBallot.createMany({
+    data: [
+      { id: uuid(), voteId: closed.id, optionId: closed.options[0].id, userId: admin.id },
+      { id: uuid(), voteId: closed.id, optionId: closed.options[0].id, userId: members[0].id },
+      { id: uuid(), voteId: closed.id, optionId: closed.options[0].id, userId: members[2].id },
+      { id: uuid(), voteId: closed.id, optionId: closed.options[1].id, userId: members[1].id },
+    ],
   });
 
   const open = await prisma.vote.create({
     data: {
       id: uuid(),
       groupId: group.id,
-      storeName: "Kedai Kopi Pagi",
-      mapsUrl: "https://maps.google.com/?q=kedai+kopi+pagi",
-      menuText: "Kopi Susu 22.000\nRoti Bakar 15.000",
+      storeName: "Voting tempat makan",
+      mapsUrl: "https://maps.google.com",
       voteDeadline: new Date(now + 3 * HOUR),
-      orderDeadline: new Date(now + 6 * HOUR),
       createdBy: members[1].id,
+      options: {
+        create: [
+          {
+            id: uuid(),
+            name: "Kedai Kopi Pagi",
+            mapsUrl: "https://maps.google.com/?q=kedai+kopi+pagi",
+            sortOrder: 0,
+          },
+          {
+            id: uuid(),
+            name: "Toko Roti Senja",
+            mapsUrl: "https://maps.google.com/?q=toko+roti+senja",
+            sortOrder: 1,
+          },
+          {
+            id: uuid(),
+            name: "Kopi Kenangan",
+            mapsUrl: "https://maps.google.com/?q=kopi+kenangan",
+            sortOrder: 2,
+          },
+        ],
+      },
     },
+    include: { options: { orderBy: { sortOrder: "asc" } } },
+  });
+  await prisma.voteBallot.createMany({
+    data: [
+      { id: uuid(), voteId: open.id, optionId: open.options[0].id, userId: members[1].id },
+      { id: uuid(), voteId: open.id, optionId: open.options[1].id, userId: members[2].id },
+    ],
+  });
+
+  const pending = await prisma.vote.create({
+    data: {
+      id: uuid(),
+      groupId: group.id,
+      storeName: "Voting tempat makan",
+      mapsUrl: "https://maps.google.com",
+      voteDeadline: new Date(now - 30 * 60 * 1000),
+      createdBy: admin.id,
+      options: {
+        create: [
+          {
+            id: uuid(),
+            name: "Nasi Padang Sederhana",
+            mapsUrl: "https://maps.google.com/?q=nasi+padang+sederhana",
+            sortOrder: 0,
+          },
+          {
+            id: uuid(),
+            name: "Soto Betawi H. Mamat",
+            mapsUrl: "https://maps.google.com/?q=soto+betawi+h+mamat",
+            sortOrder: 1,
+          },
+        ],
+      },
+    },
+    include: { options: { orderBy: { sortOrder: "asc" } } },
+  });
+  await prisma.voteBallot.createMany({
+    data: [
+      { id: uuid(), voteId: pending.id, optionId: pending.options[0].id, userId: admin.id },
+      { id: uuid(), voteId: pending.id, optionId: pending.options[0].id, userId: members[0].id },
+      { id: uuid(), voteId: pending.id, optionId: pending.options[1].id, userId: members[1].id },
+      { id: uuid(), voteId: pending.id, optionId: pending.options[1].id, userId: members[2].id },
+    ],
   });
 
   const orderData = [
@@ -210,7 +337,12 @@ async function main() {
   console.log({
     admin: { email: "admin@dineout.test", password: "admin12345" },
     member: { group: group.name, username: "andi / budi / citra", password: "member12345" },
-    votes: { open: open.storeName, ordering: ordering.storeName, closed: closed.storeName },
+    votes: {
+      open: "3 tempat · Kedai Kopi Pagi dkk",
+      pending: "2 tempat · seri menunggu pilihan admin",
+      ordering: ordering.storeName,
+      closed: closed.storeName,
+    },
   });
 }
 

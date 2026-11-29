@@ -14,17 +14,7 @@ import { ProfilePage } from "./features/profile/pages/ProfilePage";
 function Splash() {
   return (
     <div className="flex min-h-dvh items-center justify-center">
-      <div className="flex flex-col items-center gap-3">
-        <span className="flex h-10 w-10 animate-pulse items-center justify-center rounded-md bg-primary text-primary-foreground">
-          <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.7">
-            <path d="M7 3v8a2 2 0 0 0 2 2h0a2 2 0 0 0 2-2V3" strokeLinecap="round" />
-            <path d="M7 7h4M9 13v8" strokeLinecap="round" />
-            <path d="M17 3c-1.6 1.2-2.4 3-2.4 5.4 0 1.6.8 2.6 2.4 2.6s2.4-1 2.4-2.6C19.4 6 18.6 4.2 17 3Z" />
-            <path d="M17 11v10" strokeLinecap="round" />
-          </svg>
-        </span>
-        <p className="text-2xs uppercase tracking-[0.18em] text-muted-foreground">DineOut</p>
-      </div>
+      
     </div>
   );
 }

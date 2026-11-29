@@ -52,7 +52,14 @@ router.get("/", async (req, res, next) => {
     const activeCounts = ids.length
       ? await prisma.vote.groupBy({
           by: ["groupId"],
-          where: { groupId: { in: ids }, orderDeadline: { gt: new Date() } },
+          where: {
+            groupId: { in: ids },
+            OR: [
+              { voteDeadline: { gt: new Date() } },
+              { orderDeadline: { gt: new Date() } },
+              { orderDeadline: null },
+            ],
+          },
           _count: { _all: true },
         })
       : [];

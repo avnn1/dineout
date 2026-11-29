@@ -20,6 +20,8 @@ import { formatDate, hostOf } from "../../../lib/utils";
 import { Countdown } from "../components/Countdown";
 import { OrderForm } from "../components/OrderForm";
 import { OrdersPanel } from "../components/OrdersPanel";
+import { PlaceResults } from "../components/PlaceResults";
+import { MenuUploadPanel } from "../components/MenuUploadPanel";
 import { useQueryClient } from "@tanstack/react-query";
 
 export function VoteDetailPage() {
@@ -37,6 +39,12 @@ export function VoteDetailPage() {
   const { vote, role } = voteQuery.data;
   const canManage = role === "admin" || role === "mod";
   const isAdmin = role === "admin";
+  const isOpen = vote.status === "open";
+  const isPending = vote.status === "pending";
+  const isOrdering = vote.status === "ordering";
+  const isClosed = vote.status === "closed";
+  const showOrderPhase = isOrdering || isClosed;
+  const showPlaceLink = vote.winnerOptionId || vote.options.length <= 1;
 
   return (
     <div className="space-y-5">
@@ -54,33 +62,37 @@ export function VoteDetailPage() {
             <StatusBadge status={vote.status} />
           </div>
           <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-muted-foreground">
-            <a
-              href={vote.mapsUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1 text-primary hover:underline"
-            >
-              <MapPin className="h-3.5 w-3.5" /> {hostOf(vote.mapsUrl)}
-              <ExternalLink className="h-3 w-3" />
-            </a>
+            {showPlaceLink ? (
+              <a
+                href={vote.mapsUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 text-primary hover:underline"
+              >
+                <MapPin className="h-3.5 w-3.5" /> {hostOf(vote.mapsUrl)}
+                <ExternalLink className="h-3 w-3" />
+              </a>
+            ) : null}
             <span className="inline-flex items-center gap-1">
               <CalendarClock className="h-3.5 w-3.5" /> Voting: {formatDate(vote.voteDeadline)}
             </span>
-            <span className="inline-flex items-center gap-1">
-              <Utensils className="h-3.5 w-3.5" /> Pesanan: {formatDate(vote.orderDeadline)}
-            </span>
+            {vote.orderDeadline ? (
+              <span className="inline-flex items-center gap-1">
+                <Utensils className="h-3.5 w-3.5" /> Pesanan: {formatDate(vote.orderDeadline)}
+              </span>
+            ) : null}
           </div>
         </div>
 
         <div className="flex flex-wrap gap-2">
-          {canManage && vote.status === "open" ? (
+          {canManage && isOpen ? (
             <Link to={`/votes/${vote.id}/edit`}>
               <Button variant="outline" size="sm">
                 <Pencil className="h-3.5 w-3.5" /> Edit
               </Button>
             </Link>
           ) : null}
-          {canManage && vote.status !== "open" ? (
+          {canManage && showOrderPhase ? (
             <Link to={`/votes/${vote.id}/summary`}>
               <Button variant="outline" size="sm">
                 <ReceiptText className="h-3.5 w-3.5" /> Rekap & tagihan
@@ -94,101 +106,156 @@ export function VoteDetailPage() {
         <Card>
           <CardBody className="space-y-2 p-4">
             <p className="text-2xs uppercase tracking-wide text-muted-foreground">
-              {vote.status === "open" ? "Sisa waktu voting" : vote.status === "ordering" ? "Sisa waktu isi form" : "Status"}
+              {isOpen
+                ? "Sisa waktu voting"
+                : isOrdering
+                  ? "Sisa waktu isi form"
+                  : "Status"}
             </p>
-            {vote.status === "closed" ? (
-              <p className="text-lg font-semibold">Voting selesai</p>
+            {isClosed || isPending ? (
+              <p className="text-lg font-semibold">
+                {isPending ? "Menunggu menu" : "Voting selesai"}
+              </p>
             ) : (
               <p className="nums text-lg font-semibold">
-                {vote.status === "open" ? (
-                  <Countdown deadline={vote.voteDeadline} />
-                ) : (
-                  <Countdown deadline={vote.orderDeadline} />
-                )}
+                <Countdown deadline={isOpen ? vote.voteDeadline : vote.orderDeadline!} />
               </p>
             )}
             <p className="text-2xs text-muted-foreground">
-              {vote.status === "open"
-                ? "Form pesanan dibuka setelah batas voting lewat."
-                : vote.status === "ordering"
-                  ? "Pesanan bisa diubah sampai batas isi form."
-                  : "Pesanan dan tagihan sudah dikunci."}
+              {isOpen
+                ? "Pilih satu tempat sebelum batas voting. Pemenang ditentukan otomatis."
+                : isPending
+                  ? "Menunggu admin mengunggah menu tempat pemenang."
+                  : isOrdering
+                    ? "Pesanan bisa diubah sampai batas isi form."
+                    : "Pesanan dan tagihan sudah dikunci."}
             </p>
           </CardBody>
         </Card>
 
         <Card>
           <CardBody className="flex items-center justify-between gap-3 p-4">
-            <div>
-              <p className="text-2xs uppercase tracking-wide text-muted-foreground">Pesanan masuk</p>
-              <p className="nums mt-1 text-lg font-semibold">{vote.orderCount ?? 0}</p>
-              <p className="text-2xs text-muted-foreground">
-                {vote.hasMyOrder ? "Pesanan Anda sudah tersimpan" : "Anda belum mengisi pesanan"}
-              </p>
-            </div>
-            {vote.orderCount && canManage ? (
-              <Link to={`/votes/${vote.id}/summary`}>
-                <Button size="sm" variant="secondary">
-                  Lihat rekap <ArrowRight className="h-3.5 w-3.5" />
-                </Button>
-              </Link>
-            ) : null}
+            {isOpen || isPending ? (
+              <>
+                <div>
+                  <p className="text-2xs uppercase tracking-wide text-muted-foreground">
+                    Suara masuk
+                  </p>
+                  <p className="nums mt-1 text-lg font-semibold">{vote.totalVotes}</p>
+                  <p className="text-2xs text-muted-foreground">
+                    {vote.myOptionId ? "Pilihan Anda sudah tersimpan" : "Anda belum memilih tempat"}
+                  </p>
+                </div>
+                {isPending && canManage ? (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() =>
+                      document.getElementById("menu-upload")?.scrollIntoView({ behavior: "smooth" })
+                    }
+                  >
+                    Unggah menu <ArrowRight className="h-3.5 w-3.5" />
+                  </Button>
+                ) : null}
+              </>
+            ) : (
+              <>
+                <div>
+                  <p className="text-2xs uppercase tracking-wide text-muted-foreground">
+                    Pesanan masuk
+                  </p>
+                  <p className="nums mt-1 text-lg font-semibold">{vote.orderCount ?? 0}</p>
+                  <p className="text-2xs text-muted-foreground">
+                    {vote.hasMyOrder ? "Pesanan Anda sudah tersimpan" : "Anda belum mengisi pesanan"}
+                  </p>
+                </div>
+                {vote.orderCount && canManage ? (
+                  <Link to={`/votes/${vote.id}/summary`}>
+                    <Button size="sm" variant="secondary">
+                      Lihat rekap <ArrowRight className="h-3.5 w-3.5" />
+                    </Button>
+                  </Link>
+                ) : null}
+              </>
+            )}
           </CardBody>
         </Card>
       </div>
 
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between">
-          <CardTitle>Menu</CardTitle>
-          <a href={vote.mapsUrl} target="_blank" rel="noreferrer">
-            <Button variant="ghost" size="sm">
-              Buka Maps <ExternalLink className="h-3 w-3" />
-            </Button>
-          </a>
-        </CardHeader>
-        <CardBody className="space-y-3">
-          {vote.menuImageUrl ? (
-            <a href={vote.menuImageUrl} target="_blank" rel="noreferrer" className="block">
-              <img
-                src={vote.menuImageUrl}
-                alt={`Menu ${vote.storeName}`}
-                className="max-h-96 w-full rounded-md border border-border bg-muted/30 object-contain"
-              />
+      <PlaceResults vote={vote} />
+
+      {isPending ? (
+        canManage ? (
+          <div id="menu-upload">
+            <MenuUploadPanel vote={vote} />
+          </div>
+        ) : (
+          <div className="rounded-md border border-dashed border-border bg-muted/30 px-4 py-6 text-center">
+            <p className="text-[13px] font-medium">Menunggu menu dari admin</p>
+            <p className="mt-1 text-2xs text-muted-foreground">
+              Form pesanan terbuka setelah admin mengunggah menu tempat pemenang.
+            </p>
+          </div>
+        )
+      ) : null}
+
+      {vote.menuUploaded ? (
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between">
+            <CardTitle>Menu</CardTitle>
+            <a href={vote.mapsUrl} target="_blank" rel="noreferrer">
+              <Button variant="ghost" size="sm">
+                Buka Maps <ExternalLink className="h-3 w-3" />
+              </Button>
             </a>
-          ) : null}
-          {vote.menuText ? (
-            <pre className="max-h-72 overflow-auto whitespace-pre-wrap rounded-md border border-border bg-muted/30 p-3 font-sans text-[13px] leading-relaxed text-foreground">
-              {vote.menuText}
-            </pre>
-          ) : null}
-          {!vote.menuImageUrl && !vote.menuText ? (
-            <p className="text-[13px] text-muted-foreground">Belum ada menu.</p>
-          ) : null}
-        </CardBody>
-      </Card>
+          </CardHeader>
+          <CardBody className="space-y-3">
+            {vote.menuImageUrl ? (
+              <a href={vote.menuImageUrl} target="_blank" rel="noreferrer" className="block">
+                <img
+                  src={vote.menuImageUrl}
+                  alt={`Menu ${vote.storeName}`}
+                  className="max-h-96 w-full rounded-md border border-border bg-muted/30 object-contain"
+                />
+              </a>
+            ) : null}
+            {vote.menuText ? (
+              <pre className="max-h-72 overflow-auto whitespace-pre-wrap rounded-md border border-border bg-muted/30 p-3 font-sans text-[13px] leading-relaxed text-foreground">
+                {vote.menuText}
+              </pre>
+            ) : null}
+          </CardBody>
+        </Card>
+      ) : null}
 
       <Card>
         <CardHeader>
           <CardTitle>Form pesanan</CardTitle>
           <p className="mt-0.5 text-[13px] text-muted-foreground">
-            {vote.status === "open"
-              ? "Form dibuka setelah batas voting lewat."
-              : vote.status === "ordering"
-                ? "Tulis nama item sesuai menu, atur jumlah, dan tambahkan catatan bila perlu."
-                : "Batas isi form sudah lewat. Pesanan terkunci."}
+            {isOpen
+              ? "Form dibuka setelah batas voting dan menu diunggah."
+              : isPending
+                ? "Form dibuka setelah admin mengunggah menu tempat pemenang."
+                : isOrdering
+                  ? "Tulis nama item sesuai menu, atur jumlah, dan tambahkan catatan bila perlu."
+                  : "Batas isi form sudah lewat. Pesanan terkunci."}
           </p>
         </CardHeader>
         <CardBody>
-          {vote.status === "open" ? (
+          {isOpen || isPending ? (
             <div className="rounded-md border border-dashed border-border bg-muted/30 px-4 py-6 text-center">
-              <p className="text-[13px] font-medium">Voting masih berjalan</p>
+              <p className="text-[13px] font-medium">
+                {isOpen ? "Voting masih berjalan" : "Menu belum diunggah"}
+              </p>
               <p className="mt-1 text-2xs text-muted-foreground">
-                Form pesanan terbuka setelah {formatDate(vote.voteDeadline)}.
+                {isOpen
+                  ? `Form pesanan terbuka setelah ${formatDate(vote.voteDeadline)} dan menu diunggah.`
+                  : "Admin akan mengunggah menu setelah tempat pemenang ditentukan."}
               </p>
             </div>
           ) : (
             <div className="space-y-4">
-              {myOrder.data?.order && vote.status === "closed" ? (
+              {myOrder.data?.order && isClosed ? (
                 <div className="rounded-md border border-border">
                   <div className="flex items-center justify-between border-b border-border px-3 py-2">
                     <span className="text-[13px] font-semibold">Pesanan Anda</span>
@@ -222,7 +289,7 @@ export function VoteDetailPage() {
                 <OrderForm
                   voteId={vote.id}
                   myOrder={myOrder.data}
-                  disabled={vote.status !== "ordering"}
+                  disabled={!isOrdering}
                   onSaved={() => {
                     queryClient.invalidateQueries({ queryKey: ["vote", vote.id] });
                     queryClient.invalidateQueries({ queryKey: ["vote", vote.id, "orders"] });
@@ -234,7 +301,9 @@ export function VoteDetailPage() {
         </CardBody>
       </Card>
 
-      {canManage ? <OrdersPanel voteId={vote.id} canRecap={isAdmin || canManage} /> : null}
+      {canManage && showOrderPhase ? (
+        <OrdersPanel voteId={vote.id} canRecap={isAdmin || canManage} />
+      ) : null}
     </div>
   );
 }

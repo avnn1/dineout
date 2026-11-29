@@ -28,6 +28,14 @@ export interface MemberRow {
   joinedAt: string;
 }
 
+export interface VoteOptionSummary {
+  id: string;
+  name: string;
+  mapsUrl: string;
+  voteCount: number;
+  isWinner: boolean;
+}
+
 export interface VoteSummary {
   id: string;
   groupId: string;
@@ -35,9 +43,14 @@ export interface VoteSummary {
   mapsUrl: string;
   menuText: string | null;
   menuImageUrl: string | null;
+  menuUploaded: boolean;
   voteDeadline: string;
-  orderDeadline: string;
+  orderDeadline: string | null;
   status: VoteStatus;
+  options: VoteOptionSummary[];
+  winnerOptionId: string | null;
+  myOptionId: string | null;
+  totalVotes: number;
   createdAt: string;
   updatedAt: string;
   createdBy: string;

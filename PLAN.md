@@ -43,9 +43,11 @@ Target platform: **web responsif** (mobile-first), dapat dipasang sebagai PWA di
 | Membuat grup | ✅ | ❌ | ❌ |
 | Membuat akun member (bulk) | ✅ | ❌ | ❌ |
 | Memberi/mencabut tag mod | ✅ | ❌ | ❌ |
-| Membuat voting tempat makan | ✅ | ✅ | ❌ |
+| Membuat voting tempat makan (2–10 tempat) | ✅ | ✅ | ❌ |
+| Memilih tempat saat voting | ✅ | ✅ | ✅ |
 | Mengedit voting selama belum timeout | ✅ | ✅ | ❌ |
-| Mengisi form pesanan | ✅ | ✅ | ✅ (setelah voting selesai) |
+| Mengunggah menu pemenang & membuka pesanan | ✅ | ✅ | ❌ |
+| Mengisi form pesanan | ✅ | ✅ | ✅ (setelah menu diunggah) |
 | Melihat rekap form pesanan | ✅ | ✅ | ❌ |
 | Sortir pesanan dengan Gemini AI | ✅ | ❌ | ❌ |
 | Membuat tagihan dan subsidi | ✅ | ❌ | ❌ |
@@ -94,22 +96,45 @@ CREATE TABLE group_members (
 );
 
 CREATE TABLE votes (
-  id              CHAR(36)     PRIMARY KEY,
-  group_id        CHAR(36)     NOT NULL,
-  store_name      VARCHAR(150) NOT NULL,
-  maps_url        VARCHAR(500) NOT NULL,
-  menu_text       TEXT         NULL,
-  menu_image_path VARCHAR(255) NULL,                  -- path file di storage
-  vote_deadline   DATETIME     NOT NULL,              -- UTC
-  order_deadline  DATETIME     NOT NULL,              -- UTC
-  created_by      CHAR(36)     NOT NULL,
-  updated_by      CHAR(36)     NULL,
-  created_at      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  updated_at      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  FOREIGN KEY (group_id) REFERENCES groups(id) ON DELETE CASCADE,
-  CHECK (order_deadline > vote_deadline)
+  id               CHAR(36)     PRIMARY KEY,
+  group_id         CHAR(36)     NOT NULL,
+  store_name       VARCHAR(150) NOT NULL,            -- terisi nama pemenang setelah dipilih
+  maps_url         VARCHAR(500) NOT NULL,            -- terisi link pemenang setelah dipilih
+  menu_text        TEXT         NULL,
+  menu_image_path  VARCHAR(255) NULL,                -- path file di storage
+  vote_deadline    DATETIME     NOT NULL,            -- UTC
+  order_deadline   DATETIME     NULL,                -- UTC, diisi saat menu diunggah
+  winner_option_id CHAR(36)     NULL,                -- pemenang pilihan admin saat seri
+  created_by       CHAR(36)     NOT NULL,
+  updated_by       CHAR(36)     NULL,
+  created_at       DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at       DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  FOREIGN KEY (group_id) REFERENCES groups(id) ON DELETE CASCADE
 );
--- Status (open / ordering / closed) dihitung dari waktu server, tidak disimpan.
+-- Status (open / pending / ordering / closed) dihitung dari waktu server + menu, tidak disimpan.
+
+CREATE TABLE vote_options (
+  id         CHAR(36)     PRIMARY KEY,
+  vote_id    CHAR(36)     NOT NULL,
+  name       VARCHAR(150) NOT NULL,
+  maps_url   VARCHAR(500) NOT NULL,
+  sort_order SMALLINT     NOT NULL DEFAULT 0,
+  created_at DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (vote_id) REFERENCES votes(id) ON DELETE CASCADE
+);
+
+CREATE TABLE vote_ballots (
+  id         CHAR(36) PRIMARY KEY,
+  vote_id    CHAR(36) NOT NULL,
+  option_id  CHAR(36) NOT NULL,
+  user_id    CHAR(36) NOT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_vote_user (vote_id, user_id),
+  FOREIGN KEY (vote_id)   REFERENCES votes(id)       ON DELETE CASCADE,
+  FOREIGN KEY (option_id) REFERENCES vote_options(id) ON DELETE CASCADE,
+  FOREIGN KEY (user_id)   REFERENCES users(id)       ON DELETE CASCADE
+);
 
 CREATE TABLE vote_orders (
   id           CHAR(36)  PRIMARY KEY,
@@ -209,26 +234,26 @@ CREATE TABLE bill_user_totals (
 
 ### 4.2 Membuat voting tempat makan
 1. Admin atau mod membuka grup dan menekan **"Buat Voting"**.
-2. Field yang diisi:
-   - Nama toko (wajib)
+2. Satu sesi voting berisi **2–10 tempat makan**. Untuk setiap tempat diisi:
+   - Nama tempat (wajib)
    - Link Google Maps (wajib, divalidasi formatnya di frontend dan backend)
-   - Screenshot menu (opsional, diunggah ke backend, dikompres dengan `sharp` ke WebP sebelum disimpan, maksimal 5 MB sebelum kompresi)
-   - Menu dalam bentuk teks (opsional, text area). Minimal salah satu dari screenshot atau teks menu harus diisi.
-   - **Batas waktu voting** (tanggal dan jam, zona Asia/Jakarta, dikonversi ke UTC di backend)
-   - **Batas waktu isi form menu** (harus setelah batas voting)
-3. Voting berstatus `open` sampai `vote_deadline` terlewati.
-4. Saat voting `open`, admin atau mod dapat **mengedit** semua field di atas. Backend mengisi `updated_by` dan `updated_at`.
-5. Backend menolak edit jika `vote_deadline` sudah lewat, dengan respons error yang jelas.
+3. Field sesi: **Batas waktu voting** (tanggal dan jam, zona Asia/Jakarta, dikonversi ke UTC di backend). Nilai awal 2 jam ke depan dan harus setelah waktu sekarang; validasi tampil inline di form.
+4. Voting berstatus `open` sampai `vote_deadline` terlewati. Setiap anggota memilih satu tempat; pilihan bisa diubah atau dibatalkan sampai batas voting.
+5. Saat voting `open`, admin atau mod dapat mengedit daftar tempat dan batas voting. Daftar tempat terkunci begitu ada anggota yang memilih. Backend mengisi `updated_by` dan `updated_at`.
+6. Backend menolak edit jika `vote_deadline` sudah lewat, dengan respons error yang jelas.
+7. Setelah `vote_deadline`, tempat dengan suara terbanyak otomatis menjadi pemenang. Bila seri, admin/mod memilih pemenang saat mengunggah menu.
 
-### 4.3 Pengisian form pesanan
-1. Setelah `vote_deadline` lewat, status berubah ke `ordering`. Member melihat form pesanan.
-2. Form berisi dua bagian: **Makanan** dan **Minuman**. Setiap bagian bisa berisi beberapa item (nama, jumlah, catatan opsional).
-3. Member bisa mengedit pesanannya sampai `order_deadline`. Saat menyimpan, backend menghapus item lama dan menulis item baru dalam satu transaksi.
-4. Setelah `order_deadline`, form terkunci dan status menjadi `closed`.
-5. Member yang belum mengisi form ditampilkan di daftar "Belum pesan", agar admin bisa mengingatkan.
+### 4.3 Menu pemenang dan pengisian form pesanan
+1. Setelah `vote_deadline` lewat tetapi menu belum diunggah, status menjadi `pending`. Anggota melihat hasil voting dan menunggu menu; form pesanan belum terbuka.
+2. Admin/mod mengunggah menu tempat pemenang (teks dan/atau screenshot, dikompres ke WebP, maksimal 5 MB sebelum kompresi) dan menetapkan **batas waktu isi form**. Bila suara seri, admin memilih tempat pemenang di form yang sama.
+3. Setelah menu tersimpan, status menjadi `ordering`. Nama dan link Maps tempat pemenang dipakai sebagai tempat pesanan.
+4. Form berisi dua bagian: **Makanan** dan **Minuman**. Setiap bagian bisa berisi beberapa item (nama, jumlah, catatan opsional).
+5. Member bisa mengedit pesanannya sampai `order_deadline`. Saat menyimpan, backend menghapus item lama dan menulis item baru dalam satu transaksi.
+6. Setelah `order_deadline`, form terkunci dan status menjadi `closed`.
+7. Member yang belum mengisi form ditampilkan di daftar "Belum pesan", agar admin bisa mengingatkan.
 
 ### 4.4 Rekap dan sortir pesanan
-Admin atau mod melihat rekap semua pesanan. Ada dua cara sortir:
+Admin atau mod melihat rekap semua pesanan setelah menu diunggah dan form pesanan terbuka. Ada dua cara sortir:
 
 **a. Manual**
 - Admin melihat daftar pesanan mentah dan menggabungkan item secara manual (misalnya "Nasi goreng" dari 3 orang = 3).

@@ -124,43 +124,65 @@ const isoDate = z
   .datetime({ offset: true, message: "Format tanggal tidak valid" })
   .or(z.string().datetime({ message: "Format tanggal tidak valid" }));
 
-export const createVoteSchema = z
-  .object({
-    storeName: z
-      .string()
-      .trim()
-      .min(LIMITS.storeName.min, "Nama toko minimal 2 karakter")
-      .max(LIMITS.storeName.max, "Nama toko maksimal 150 karakter"),
-    mapsUrl: mapsUrlSchema,
-    menuText: z
-      .string()
-      .trim()
-      .max(LIMITS.menuText, "Teks menu terlalu panjang")
-      .optional()
-      .or(z.literal("")),
-    voteDeadline: isoDate,
-    orderDeadline: isoDate,
-  })
-  .refine((v) => new Date(v.orderDeadline) > new Date(v.voteDeadline), {
-    message: "Batas isi form harus setelah batas voting",
-    path: ["orderDeadline"],
+const storeNameSchema = z
+  .string()
+  .trim()
+  .min(LIMITS.storeName.min, "Nama toko minimal 2 karakter")
+  .max(LIMITS.storeName.max, "Nama toko maksimal 150 karakter");
+
+export const voteOptionSchema = z.object({
+  name: storeNameSchema,
+  mapsUrl: mapsUrlSchema,
+});
+export type VoteOptionInput = z.infer<typeof voteOptionSchema>;
+
+const voteOptionsSchema = z
+  .array(voteOptionSchema)
+  .min(2, "Tambahkan minimal 2 tempat makan")
+  .max(10, "Maksimal 10 tempat makan")
+  .superRefine((options, ctx) => {
+    const seen = new Set<string>();
+    options.forEach((option, index) => {
+      const key = option.name.trim().toLowerCase();
+      if (seen.has(key)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "Nama tempat tidak boleh sama",
+          path: [index, "name"],
+        });
+      }
+      seen.add(key);
+    });
   });
+
+export const createVoteSchema = z.object({
+  options: voteOptionsSchema,
+  voteDeadline: isoDate,
+});
 export type CreateVoteInput = z.infer<typeof createVoteSchema>;
 
 export const updateVoteSchema = z.object({
-  storeName: createVoteSchema.innerType().shape.storeName.optional(),
-  mapsUrl: mapsUrlSchema.optional(),
+  options: voteOptionsSchema.optional(),
+  voteDeadline: isoDate.optional(),
+});
+export type UpdateVoteInput = z.infer<typeof updateVoteSchema>;
+
+export const castBallotSchema = z.object({
+  optionId: z.string().trim().min(1, "Pilih tempat terlebih dahulu"),
+});
+export type CastBallotInput = z.infer<typeof castBallotSchema>;
+
+export const uploadVoteMenuSchema = z.object({
   menuText: z
     .string()
     .trim()
     .max(LIMITS.menuText, "Teks menu terlalu panjang")
     .optional()
     .or(z.literal("")),
-  voteDeadline: isoDate.optional(),
-  orderDeadline: isoDate.optional(),
-  removeMenuImage: z.boolean().optional(),
+  orderDeadline: isoDate,
+  winnerOptionId: z.string().trim().min(1).optional(),
 });
-export type UpdateVoteInput = z.infer<typeof updateVoteSchema>;
+export type UploadVoteMenuInput = z.infer<typeof uploadVoteMenuSchema>;
 
 export const itemTypeSchema = z.enum(["food", "drink"]);
 

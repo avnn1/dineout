@@ -1,5 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { MyOrderResponse, OrderRow, OrdersResponse, Role, VoteSummary } from "@dineout/shared";
+import type {
+  MyOrderResponse,
+  OrderRow,
+  OrdersResponse,
+  Role,
+  VoteOptionInput,
+  VoteSummary,
+} from "@dineout/shared";
 import { api } from "../../lib/api";
 
 export function useGroupVotes(groupId: string | undefined) {
@@ -20,33 +27,21 @@ export function useVote(voteId: string | undefined) {
   });
 }
 
-export interface VoteFormPayload {
-  storeName: string;
-  mapsUrl: string;
-  menuText: string;
+export interface CreateVotePayload {
+  options: VoteOptionInput[];
   voteDeadline: string;
-  orderDeadline: string;
-  menuImage?: File | null;
-  removeMenuImage?: boolean;
 }
 
-function toFormData(payload: VoteFormPayload): FormData {
-  const form = new FormData();
-  form.append("storeName", payload.storeName);
-  form.append("mapsUrl", payload.mapsUrl);
-  form.append("menuText", payload.menuText);
-  form.append("voteDeadline", payload.voteDeadline);
-  form.append("orderDeadline", payload.orderDeadline);
-  if (payload.menuImage) form.append("menuImage", payload.menuImage);
-  if (payload.removeMenuImage) form.append("removeMenuImage", "true");
-  return form;
+export interface UpdateVotePayload {
+  options?: VoteOptionInput[];
+  voteDeadline?: string;
 }
 
 export function useCreateVote(groupId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (payload: VoteFormPayload) =>
-      api.upload<{ vote: VoteSummary }>(`/groups/${groupId}/votes`, toFormData(payload)),
+    mutationFn: (payload: CreateVotePayload) =>
+      api.post<{ vote: VoteSummary }>(`/groups/${groupId}/votes`, payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["group", groupId, "votes"] });
       queryClient.invalidateQueries({ queryKey: ["groups"] });
@@ -57,13 +52,69 @@ export function useCreateVote(groupId: string) {
 export function useUpdateVote(voteId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (payload: VoteFormPayload) =>
-      api.upload<{ vote: VoteSummary }>(`/votes/${voteId}`, toFormData(payload), "PATCH"),
+    mutationFn: (payload: UpdateVotePayload) =>
+      api.patch<{ vote: VoteSummary }>(`/votes/${voteId}`, payload),
     onSuccess: (data) => {
       queryClient.setQueryData(["vote", voteId], (prev: { vote: VoteSummary; role: Role } | undefined) =>
         prev ? { ...prev, vote: data.vote } : prev,
       );
       queryClient.invalidateQueries({ queryKey: ["group", data.vote.groupId, "votes"] });
+      queryClient.invalidateQueries({ queryKey: ["vote", voteId] });
+    },
+  });
+}
+
+export function useCastBallot(voteId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (optionId: string) =>
+      api.put<{ vote: VoteSummary }>(`/votes/${voteId}/ballot`, { optionId }),
+    onSuccess: (data) => {
+      queryClient.setQueryData(["vote", voteId], (prev: { vote: VoteSummary; role: Role } | undefined) =>
+        prev ? { ...prev, vote: data.vote } : prev,
+      );
+      queryClient.invalidateQueries({ queryKey: ["group", data.vote.groupId, "votes"] });
+    },
+  });
+}
+
+export function useRemoveBallot(voteId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.del<{ vote: VoteSummary }>(`/votes/${voteId}/ballot`),
+    onSuccess: (data) => {
+      queryClient.setQueryData(["vote", voteId], (prev: { vote: VoteSummary; role: Role } | undefined) =>
+        prev ? { ...prev, vote: data.vote } : prev,
+      );
+      queryClient.invalidateQueries({ queryKey: ["group", data.vote.groupId, "votes"] });
+    },
+  });
+}
+
+export interface UploadVoteMenuPayload {
+  menuText: string;
+  orderDeadline: string;
+  winnerOptionId?: string;
+  menuImage?: File | null;
+}
+
+export function useUploadVoteMenu(voteId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: UploadVoteMenuPayload) => {
+      const form = new FormData();
+      form.append("menuText", payload.menuText);
+      form.append("orderDeadline", payload.orderDeadline);
+      if (payload.winnerOptionId) form.append("winnerOptionId", payload.winnerOptionId);
+      if (payload.menuImage) form.append("menuImage", payload.menuImage);
+      return api.upload<{ vote: VoteSummary }>(`/votes/${voteId}/menu`, form, "PUT");
+    },
+    onSuccess: (data) => {
+      queryClient.setQueryData(["vote", voteId], (prev: { vote: VoteSummary; role: Role } | undefined) =>
+        prev ? { ...prev, vote: data.vote } : prev,
+      );
+      queryClient.invalidateQueries({ queryKey: ["group", data.vote.groupId, "votes"] });
+      queryClient.invalidateQueries({ queryKey: ["groups"] });
     },
   });
 }

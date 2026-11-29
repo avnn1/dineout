@@ -58,28 +58,8 @@ export function LoginPage() {
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-6xl flex-col lg:flex-row">
       <div className="relative flex flex-col justify-between overflow-hidden bg-foreground px-6 py-8 text-background sm:px-10 lg:w-[44%] lg:py-12">
-        <div className="flex items-center gap-2.5">
-          <span className="flex h-9 w-9 items-center justify-center rounded-md bg-primary text-primary-foreground">
-            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.7">
-              <path d="M7 3v8a2 2 0 0 0 2 2h0a2 2 0 0 0 2-2V3" strokeLinecap="round" />
-              <path d="M7 7h4M9 13v8" strokeLinecap="round" />
-              <path d="M17 3c-1.6 1.2-2.4 3-2.4 5.4 0 1.6.8 2.6 2.4 2.6s2.4-1 2.4-2.6C19.4 6 18.6 4.2 17 3Z" />
-              <path d="M17 11v10" strokeLinecap="round" />
-            </svg>
-          </span>
-          <span className="text-lg font-semibold tracking-tight">DineOut</span>
-        </div>
+        
 
-        <div className="mt-10 max-w-sm lg:mt-0">
-          <p className="text-2xs uppercase tracking-[0.16em] text-background/50">Pesan makan bareng</p>
-          <h1 className="mt-3 text-balance text-3xl font-semibold leading-[1.15] tracking-tight sm:text-4xl">
-            Satu tempat untuk voting tempat makan, isi pesanan, dan tagihan.
-          </h1>
-          <p className="mt-4 text-[13px] leading-relaxed text-background/60">
-            Admin membuat grup dan akun anggota. Anggota memilih menu sebelum batas waktu, lalu
-            tagihan dihitung otomatis.
-          </p>
-        </div>
 
         <div className="mt-10 hidden gap-6 text-2xs uppercase tracking-wider text-background/40 lg:flex">
           <span>Voting tempat</span>
