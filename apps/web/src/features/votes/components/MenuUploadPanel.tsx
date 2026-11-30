@@ -31,15 +31,15 @@ export function MenuUploadPanel({ vote }: { vote: VoteSummary }) {
   const submit = () => {
     setError(null);
     if (!vote.winnerOptionId) {
-      setError("Voting belum punya pemenang. Buka putaran voting ulang terlebih dahulu");
+      setError("The vote has no winner yet. Start a runoff first");
       return;
     }
     if (!menuText.trim() && !imageFile) {
-      setError("Isi teks menu atau unggah screenshot menu");
+      setError("Enter the menu text or upload a menu screenshot");
       return;
     }
     if (new Date(fromJakartaInput(orderDeadline)) <= new Date()) {
-      setError("Batas isi form harus setelah waktu sekarang");
+      setError("The order deadline must be in the future");
       return;
     }
     upload.mutate(
@@ -56,11 +56,11 @@ export function MenuUploadPanel({ vote }: { vote: VoteSummary }) {
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
-          <Utensils className="h-4 w-4 text-primary" /> Unggah menu & buka pesanan
+          <Utensils className="h-4 w-4 text-primary" /> Upload menu & open orders
         </CardTitle>
         <p className="mt-0.5 text-[13px] text-muted-foreground">
-          Voting selesai {formatDate(vote.voteDeadline)}. Unggah menu tempat pemenang agar anggota
-          bisa mengisi pesanan.
+          Voting closed {formatDate(vote.voteDeadline)}. Upload the winning place’s menu so
+          members can place orders.
         </p>
       </CardHeader>
       <CardBody className="space-y-3.5">
@@ -68,31 +68,31 @@ export function MenuUploadPanel({ vote }: { vote: VoteSummary }) {
           <div className="flex items-center gap-2 rounded-md border border-success/30 bg-success/5 px-3 py-2 text-[13px]">
             <Trophy className="h-4 w-4 text-success" />
             <span>
-              Pemenang: <strong>{winner.name}</strong> ·{" "}
-              <span className="nums">{winner.voteCount} suara</span>
+              Winner: <strong>{winner.name}</strong> ·{" "}
+              <span className="nums">{winner.voteCount} {winner.voteCount === 1 ? "vote" : "votes"}</span>
             </span>
           </div>
         ) : (
           <div className="rounded-md border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-[13px] text-amber-800">
-            Voting belum punya pemenang. Buka putaran voting ulang bila suara masih seri.
+            The vote has no winner yet. Start a runoff if the top places are still tied.
           </div>
         )}
 
-        <Field label="Teks menu" hint="Opsional jika mengunggah screenshot">
+        <Field label="Menu text" hint="Optional if you upload a screenshot">
           <Textarea
             rows={7}
-            placeholder={"Makanan:\n- Nasi Goreng 25.000\n\nMinuman:\n- Es Teh 5.000"}
+            placeholder={"Food:\n- Fried Rice 25,000\n\nDrinks:\n- Iced Tea 5,000"}
             value={menuText}
             onChange={(event) => setMenuText(event.target.value)}
           />
         </Field>
 
-        <Field label="Screenshot menu" hint="JPG/PNG, maks 5 MB">
+        <Field label="Menu screenshot" hint="JPG/PNG, up to 5 MB">
           {imagePreview ? (
             <div className="relative overflow-hidden rounded-md border border-border">
               <img
                 src={imagePreview}
-                alt="Preview menu"
+                alt="Menu preview"
                 className="max-h-64 w-full bg-muted/40 object-contain"
               />
               <Button
@@ -101,7 +101,7 @@ export function MenuUploadPanel({ vote }: { vote: VoteSummary }) {
                 size="icon"
                 className="absolute right-2 top-2 h-7 w-7"
                 onClick={() => setImageFile(null)}
-                aria-label="Hapus gambar"
+                aria-label="Remove image"
               >
                 <X className="h-3.5 w-3.5" />
               </Button>
@@ -109,8 +109,8 @@ export function MenuUploadPanel({ vote }: { vote: VoteSummary }) {
           ) : (
             <label className="flex cursor-pointer flex-col items-center justify-center gap-1 rounded-md border border-dashed border-border bg-muted/30 px-4 py-6 text-center transition-colors hover:border-primary/40">
               <ImagePlus className="h-5 w-5 text-muted-foreground" />
-              <span className="text-[13px] font-medium">Pilih gambar menu</span>
-              <span className="text-2xs text-muted-foreground">Gambar dikompres otomatis</span>
+              <span className="text-[13px] font-medium">Choose a menu image</span>
+              <span className="text-2xs text-muted-foreground">Images are compressed automatically</span>
               <input
                 type="file"
                 accept="image/*"
@@ -121,7 +121,7 @@ export function MenuUploadPanel({ vote }: { vote: VoteSummary }) {
           )}
         </Field>
 
-        <Field label="Batas isi form">
+        <Field label="Order deadline">
           <Input
             type="datetime-local"
             value={orderDeadline}
@@ -138,7 +138,7 @@ export function MenuUploadPanel({ vote }: { vote: VoteSummary }) {
             loading={upload.isPending}
             disabled={!vote.winnerOptionId}
           >
-            Simpan menu & buka pesanan
+            Save menu & open orders
           </Button>
         </div>
       </CardBody>

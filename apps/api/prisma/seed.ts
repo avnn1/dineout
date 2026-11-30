@@ -160,7 +160,7 @@ async function main() {
     data: {
       id: uuid(),
       groupId: group.id,
-      storeName: "Voting tempat makan",
+      storeName: "Place vote",
       mapsUrl: "https://maps.google.com",
       voteDeadline: new Date(now + 3 * HOUR),
       createdBy: members[1].id,
@@ -200,7 +200,7 @@ async function main() {
     data: {
       id: uuid(),
       groupId: group.id,
-      storeName: "Voting tempat makan",
+      storeName: "Place vote",
       mapsUrl: "https://maps.google.com",
       voteDeadline: new Date(now - 30 * 60 * 1000),
       createdBy: admin.id,

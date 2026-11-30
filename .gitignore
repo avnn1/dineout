@@ -12,3 +12,7 @@ coverage/
 .vite/
 
 .playwright-mcp/
+
+# local tooling
+.agents/
+skills-lock.json

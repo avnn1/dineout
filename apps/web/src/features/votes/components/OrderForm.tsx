@@ -100,7 +100,7 @@ export function OrderForm({
   const submit = () => {
     setError(null);
     if (filled.length === 0) {
-      setError("Isi minimal satu item");
+      setError("Add at least one item");
       return;
     }
     mutation.mutate(
@@ -112,8 +112,8 @@ export function OrderForm({
       })),
       {
         onSuccess: () => {
-          toast("Pesanan tersimpan", {
-            description: "Masih bisa diubah sampai batas isi form.",
+          toast("Order saved", {
+            description: "You can still change it until the order deadline.",
             variant: "success",
           });
           onSaved?.();
@@ -127,7 +127,7 @@ export function OrderForm({
     <div className="space-y-4">
       <div className="grid gap-3 lg:grid-cols-2">
         <ItemSection
-          title="Makanan"
+          title="Food"
           rows={food}
           disabled={disabled}
           onChange={(key, patch) => updateRow("food", key, patch)}
@@ -135,7 +135,7 @@ export function OrderForm({
           onRemove={(key) => removeRow("food", key)}
         />
         <ItemSection
-          title="Minuman"
+          title="Drinks"
           rows={drink}
           disabled={disabled}
           onChange={(key, patch) => updateRow("drink", key, patch)}
@@ -150,15 +150,15 @@ export function OrderForm({
         <div className="text-2xs text-muted-foreground">
           {myOrder?.order ? (
             <>
-              Terakhir diubah {formatDate(myOrder.order.updatedAt)} ·{" "}
-              <span className="nums">{filled.length} item</span>
+              Last updated {formatDate(myOrder.order.updatedAt)} ·{" "}
+              <span className="nums">{filled.length} {filled.length === 1 ? "item" : "items"}</span>
             </>
           ) : (
-            <span className="nums">{filled.length} item siap disimpan</span>
+            <span className="nums">{filled.length} {filled.length === 1 ? "item" : "items"} ready to save</span>
           )}
         </div>
         <Button onClick={submit} loading={mutation.isPending} disabled={disabled}>
-          <Save className="h-4 w-4" /> {myOrder?.order ? "Perbarui pesanan" : "Simpan pesanan"}
+          <Save className="h-4 w-4" /> {myOrder?.order ? "Update order" : "Save order"}
         </Button>
       </div>
     </div>
@@ -184,14 +184,17 @@ function ItemSection({
     <div className="rounded-md border border-border">
       <div className="flex items-center justify-between border-b border-border px-3 py-2">
         <span className="text-[13px] font-semibold">{title}</span>
-        <Badge variant="outline">{rows.filter((r) => r.name.trim()).length} item</Badge>
+        <Badge variant="outline">
+          {rows.filter((r) => r.name.trim()).length}{" "}
+          {rows.filter((r) => r.name.trim()).length === 1 ? "item" : "items"}
+        </Badge>
       </div>
       <div className="space-y-2.5 p-3">
         {rows.map((row) => (
           <div key={row.key} className="space-y-1.5">
             <div className="flex items-center gap-1.5">
               <Input
-                placeholder={`Nama ${title.toLowerCase()}`}
+                placeholder={`${title === "Food" ? "Food" : "Drink"} name`}
                 value={row.name}
                 disabled={disabled}
                 onChange={(event) => onChange(row.key, { name: event.target.value })}
@@ -202,7 +205,7 @@ function ItemSection({
                   className="px-2 text-muted-foreground disabled:opacity-40"
                   onClick={() => onChange(row.key, { qty: Math.max(1, row.qty - 1) })}
                   disabled={disabled || row.qty <= 1}
-                  aria-label="Kurangi jumlah"
+                  aria-label="Decrease quantity"
                 >
                   <Minus className="h-3 w-3" />
                 </button>
@@ -212,7 +215,7 @@ function ItemSection({
                   className="px-2 text-muted-foreground disabled:opacity-40"
                   onClick={() => onChange(row.key, { qty: Math.min(99, row.qty + 1) })}
                   disabled={disabled || row.qty >= 99}
-                  aria-label="Tambah jumlah"
+                  aria-label="Increase quantity"
                 >
                   <Plus className="h-3 w-3" />
                 </button>
@@ -224,14 +227,14 @@ function ItemSection({
                   disabled && "pointer-events-none opacity-40",
                 )}
                 onClick={() => onRemove(row.key)}
-                aria-label="Hapus item"
+                aria-label="Remove item"
               >
                 <Trash2 className="h-4 w-4" />
               </button>
             </div>
             <Input
               className="h-8 text-[13px]"
-              placeholder="Catatan (opsional) — mis. tanpa sambal"
+              placeholder="Note (optional) — e.g. no chili sauce"
               value={row.note}
               disabled={disabled}
               onChange={(event) => onChange(row.key, { note: event.target.value })}
@@ -239,7 +242,7 @@ function ItemSection({
           </div>
         ))}
         <Button type="button" variant="ghost" size="sm" onClick={onAdd} disabled={disabled} className="w-full">
-          <Plus className="h-3.5 w-3.5" /> Tambah {title.toLowerCase()}
+          <Plus className="h-3.5 w-3.5" /> Add {title === "Food" ? "food" : "drink"}
         </Button>
       </div>
     </div>

@@ -2,8 +2,8 @@ import pino from "pino";
 import { env } from "./env.js";
 
 /**
- * Logger dengan redaksi. Header sesi, cookie, dan field yang mengandung
- * API key tidak pernah masuk ke log.
+ * Logger with redaction. Session headers, cookies, and fields that contain
+ * API keys never reach the log.
  */
 export const logger = pino({
   level: env.LOG_LEVEL,

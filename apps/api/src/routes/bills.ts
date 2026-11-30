@@ -44,7 +44,7 @@ async function serializeBill(bill: BillWithRelations) {
       const member = memberMap.get(t.userId);
       return {
         userId: t.userId,
-        displayName: member?.user.displayName ?? "(anggota dihapus)",
+        displayName: member?.user.displayName ?? "(removed member)",
         username: member?.username ?? null,
         foodTotal: num(t.foodTotal),
         drinkTotal: num(t.drinkTotal),
@@ -77,8 +77,8 @@ async function serializeBill(bill: BillWithRelations) {
     }
   }
 
-  // Subsidi yang ditampilkan hanya yang terpakai, supaya kolom di tagihan tetap
-  // menjumlah. Sisa subsidi yang hangus tetap dijelaskan lewat warnings.
+  // Only the subsidy actually used is shown, so the bill columns still add up.
+  // Forfeited subsidy is still explained in the warnings.
   const users = rawUsers.map((user) => ({
     ...user,
     foodSubsidy: Math.min(user.foodSubsidy, user.foodTotal),
@@ -118,7 +118,7 @@ router.post("/summaries/:id/bills", async (req, res, next) => {
       where: { id: req.params.id },
       include: { vote: true, items: true },
     });
-    if (!summary) throw notFound("Rekap tidak ditemukan");
+    if (!summary) throw notFound("Recap not found");
     await assertGroupRole(user.id, summary.vote.groupId, ["admin"]);
 
     const members = await prisma.groupMember.findMany({
@@ -128,7 +128,7 @@ router.post("/summaries/:id/bills", async (req, res, next) => {
     const memberIds = new Set(members.map((m) => m.userId));
     for (const subsidy of input.subsidies) {
       if (!memberIds.has(subsidy.userId)) {
-        throw badRequest("Subsidi diberikan ke anggota yang bukan bagian dari grup ini");
+        throw badRequest("A subsidy was given to someone outside this group");
       }
     }
 
@@ -136,7 +136,7 @@ router.post("/summaries/:id/bills", async (req, res, next) => {
       where: { voteId: summary.voteId },
       include: { items: true },
     });
-    if (orders.length === 0) throw badRequest("Belum ada pesanan untuk ditagihkan");
+    if (orders.length === 0) throw badRequest("There are no orders to bill yet");
 
     const computation = computeBill(
       orders.map((o) => ({
@@ -148,7 +148,7 @@ router.post("/summaries/:id/bills", async (req, res, next) => {
     );
 
     if (computation.rows.length === 0) {
-      throw badRequest("Tidak ada pesanan yang bisa dihitung");
+      throw badRequest("No orders can be counted");
     }
 
     const billId = randomId();
@@ -213,7 +213,7 @@ router.get("/bills/:id", async (req, res, next) => {
         totals: true,
       },
     });
-    if (!bill) throw notFound("Tagihan tidak ditemukan");
+    if (!bill) throw notFound("Bill not found");
     await assertGroupRole(req.currentUser!.id, bill.vote.groupId, ["admin"]);
     res.json({ bill: await serializeBill(bill) });
   } catch (err) {

@@ -1,10 +1,9 @@
 import { useState } from "react";
-import { ArrowUpRight, Plus, UsersRound, Vote } from "lucide-react";
+import { ChevronRight, Plus, UsersRound } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useGroups } from "../queries";
 import { useAuth } from "../../auth/use-auth";
 import { Button } from "../../../components/ui/button";
-import { RoleBadge } from "../../../components/ui/badge";
 import { EmptyState, LoadingBlock } from "../../../components/ui/feedback";
 import { FormError } from "../../../components/ui/form";
 import { CreateGroupDialog } from "../components/CreateGroupDialog";
@@ -14,79 +13,81 @@ export function GroupsPage() {
   const groups = useGroups();
   const [createOpen, setCreateOpen] = useState(false);
 
+  const isAdmin = me?.user.accountType === "admin";
+  const firstName = me?.user.displayName.split(" ")[0];
+
   return (
-    <div className="space-y-5">
-      <div className="flex items-end justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight">Grup Anda</h1>
+    <div className="space-y-6">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="truncate text-xl font-semibold tracking-tight">
+            {firstName ? `Hi, ${firstName}` : "Your groups"}
+          </h1>
           <p className="mt-1 text-[13px] text-muted-foreground">
-            {me?.user.displayName}
-            {me?.user.accountType === "admin" ? " · akun admin" : ""}
+            Pick a group to see votes and orders.
           </p>
         </div>
-        {me?.user.accountType === "admin" ? (
+        {isAdmin ? (
           <Button size="sm" onClick={() => setCreateOpen(true)}>
-            <Plus className="h-3.5 w-3.5" /> Buat grup
+            <Plus className="h-3.5 w-3.5" /> New group
           </Button>
         ) : null}
       </div>
 
-      {groups.isLoading ? <LoadingBlock label="Memuat grup" /> : null}
+      {groups.isLoading ? <LoadingBlock label="Loading groups" /> : null}
 
       {groups.isError ? (
-        <FormError>Gagal memuat grup. Muat ulang halaman.</FormError>
+        <FormError>Couldn’t load groups. Reload the page.</FormError>
       ) : null}
 
       {groups.data && groups.data.groups.length === 0 ? (
         <EmptyState
           icon={<UsersRound className="h-6 w-6" />}
-          title="Belum ada grup"
+          title="No groups yet"
           description={
-            me?.user.accountType === "admin"
-              ? "Buat grup pertama, lalu tambahkan akun anggota."
-              : "Akun Anda belum tergabung di grup mana pun. Hubungi admin grup."
+            isAdmin
+              ? "Create your first group, then add member accounts."
+              : "You aren’t in a group yet. Ask your group admin."
           }
           action={
-            me?.user.accountType === "admin" ? (
+            isAdmin ? (
               <Button size="sm" onClick={() => setCreateOpen(true)}>
-                <Plus className="h-3.5 w-3.5" /> Buat grup
+                <Plus className="h-3.5 w-3.5" /> New group
               </Button>
             ) : undefined
           }
         />
       ) : null}
 
-      <div className="grid gap-3 sm:grid-cols-2">
-        {groups.data?.groups.map((group) => (
-          <Link
-            key={group.id}
-            to={`/groups/${group.id}`}
-            className="group rounded-lg border border-border bg-card p-4 transition-colors hover:border-foreground/25"
-          >
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0">
-                <h2 className="truncate text-[15px] font-semibold tracking-tight">{group.name}</h2>
-                <p className="mt-1 flex items-center gap-2 text-[13px] text-muted-foreground">
-                  <span className="inline-flex items-center gap-1">
-                    <UsersRound className="h-3.5 w-3.5" /> {group.memberCount} anggota
-                  </span>
+      {groups.data && groups.data.groups.length > 0 ? (
+        <div className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
+          {groups.data.groups.map((group) => (
+            <Link
+              key={group.id}
+              to={`/groups/${group.id}`}
+              className="group flex items-center gap-3 px-4 py-3.5 transition-colors hover:bg-muted/50"
+            >
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2">
+                  <h2 className="truncate text-[15px] font-medium tracking-tight">{group.name}</h2>
+                  {group.role !== "member" ? (
+                    <span className="shrink-0 text-2xs font-semibold uppercase tracking-wide text-primary">
+                      {group.role === "admin" ? "Admin" : "Mod"}
+                    </span>
+                  ) : null}
+                </div>
+                <p className="mt-0.5 text-[13px] text-muted-foreground">
+                  {group.memberCount} {group.memberCount === 1 ? "member" : "members"}
+                  {group.activeVoteCount > 0
+                    ? ` · ${group.activeVoteCount} active ${group.activeVoteCount === 1 ? "vote" : "votes"}`
+                    : " · no active votes"}
                 </p>
               </div>
-              <ArrowUpRight className="h-4 w-4 shrink-0 text-muted-foreground/50 transition-colors group-hover:text-primary" />
-            </div>
-            <div className="mt-3 flex items-center gap-2">
-              <RoleBadge role={group.role} />
-              {group.activeVoteCount > 0 ? (
-                <span className="inline-flex items-center gap-1 text-2xs font-medium text-primary">
-                  <Vote className="h-3 w-3" /> {group.activeVoteCount} voting aktif
-                </span>
-              ) : (
-                <span className="text-2xs text-muted-foreground">Tidak ada voting aktif</span>
-              )}
-            </div>
-          </Link>
-        ))}
-      </div>
+              <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground/60 transition-colors group-hover:text-foreground" />
+            </Link>
+          ))}
+        </div>
+      ) : null}
 
       <CreateGroupDialog open={createOpen} onClose={() => setCreateOpen(false)} />
     </div>

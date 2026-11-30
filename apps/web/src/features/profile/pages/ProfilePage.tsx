@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { changePasswordSchema, updateProfileSchema } from "@dineout/shared";
 import { useAuth } from "../../auth/use-auth";
 import { Button } from "../../../components/ui/button";
-import { Badge, RoleBadge } from "../../../components/ui/badge";
+import { RoleBadge } from "../../../components/ui/badge";
 import { Card, CardBody, CardFooter, CardHeader, CardTitle } from "../../../components/ui/card";
 import { Field, FormError, Input } from "../../../components/ui/form";
 import { api, errorMessage } from "../../../lib/api";
@@ -11,7 +11,7 @@ import { toast } from "../../../lib/store";
 import { initials } from "../../../lib/utils";
 
 export function ProfilePage() {
-  const { me, isAdminAccount, role, refresh } = useAuth();
+  const { me, role, refresh } = useAuth();
   const queryClient = useQueryClient();
 
   const [displayName, setDisplayName] = useState(me?.user.displayName ?? "");
@@ -23,7 +23,7 @@ export function ProfilePage() {
   const profileMutation = useMutation({
     mutationFn: (value: string) => api.patch("/profile", { displayName: value }),
     onSuccess: async () => {
-      toast("Nama diperbarui", { variant: "success" });
+      toast("Name updated", { variant: "success" });
       await queryClient.invalidateQueries({ queryKey: ["me"] });
       await refresh();
     },
@@ -34,7 +34,7 @@ export function ProfilePage() {
     mutationFn: (values: { currentPassword: string; newPassword: string }) =>
       api.patch("/auth/password", values),
     onSuccess: async () => {
-      toast("Password diperbarui", { description: "Sesi lain sudah dikeluarkan.", variant: "success" });
+      toast("Password updated", { description: "Other sessions have been signed out.", variant: "success" });
       setPasswordForm({ currentPassword: "", newPassword: "" });
       await queryClient.invalidateQueries({ queryKey: ["me"] });
     },
@@ -45,7 +45,7 @@ export function ProfilePage() {
     setProfileError(null);
     const parsed = updateProfileSchema.safeParse({ displayName });
     if (!parsed.success) {
-      setProfileError(parsed.error.issues[0]?.message ?? "Nama tidak valid");
+      setProfileError(parsed.error.issues[0]?.message ?? "Invalid name");
       return;
     }
     profileMutation.mutate(parsed.data.displayName);
@@ -55,7 +55,7 @@ export function ProfilePage() {
     setPasswordError(null);
     const parsed = changePasswordSchema.safeParse(passwordForm);
     if (!parsed.success) {
-      setPasswordError(parsed.error.issues[0]?.message ?? "Password tidak valid");
+      setPasswordError(parsed.error.issues[0]?.message ?? "Invalid password");
       return;
     }
     passwordMutation.mutate(parsed.data);
@@ -66,9 +66,9 @@ export function ProfilePage() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-xl font-semibold tracking-tight">Profil & pengaturan</h1>
+        <h1 className="text-xl font-semibold tracking-tight">Profile & settings</h1>
         <p className="mt-1 text-[13px] text-muted-foreground">
-          Kelola nama dan password akun Anda.
+          Manage your account name and password.
         </p>
       </div>
 
@@ -82,40 +82,39 @@ export function ProfilePage() {
               <p className="truncate text-[15px] font-semibold">{me.user.displayName}</p>
               {role ? <RoleBadge role={role} /> : null}
             </div>
-            <p className="truncate text-2xs text-muted-foreground">
-              {me.user.email ?? `member · ${me.group?.name ?? "grup"}`}
+            <p className="mt-0.5 truncate text-2xs text-muted-foreground">
+              {me.user.email ?? me.group?.name ?? "member"}
             </p>
           </div>
-          <Badge variant="outline">{isAdminAccount ? "Admin" : "Member"}</Badge>
         </CardBody>
       </Card>
 
       <Card>
         <CardHeader>
-          <CardTitle>Nama tampilan</CardTitle>
+          <CardTitle>Display name</CardTitle>
         </CardHeader>
         <CardBody className="space-y-3">
-          <Field label="Nama">
+          <Field label="Name">
             <Input value={displayName} onChange={(event) => setDisplayName(event.target.value)} />
           </Field>
           <FormError>{profileError}</FormError>
         </CardBody>
         <CardFooter className="justify-end">
           <Button size="sm" onClick={saveProfile} loading={profileMutation.isPending}>
-            Simpan nama
+            Save name
           </Button>
         </CardFooter>
       </Card>
 
       <Card>
         <CardHeader>
-          <CardTitle>Ganti password</CardTitle>
+          <CardTitle>Change password</CardTitle>
           <p className="mt-0.5 text-[13px] text-muted-foreground">
-            Semua sesi lain akan keluar setelah password diganti.
+            All other sessions will be signed out after the password changes.
           </p>
         </CardHeader>
         <CardBody className="grid gap-3 sm:grid-cols-2">
-          <Field label="Password saat ini">
+          <Field label="Current password">
             <Input
               type="password"
               autoComplete="current-password"
@@ -125,7 +124,7 @@ export function ProfilePage() {
               }
             />
           </Field>
-          <Field label="Password baru" hint="Minimal 8 karakter">
+          <Field label="New password" hint="At least 8 characters">
             <Input
               type="password"
               autoComplete="new-password"
@@ -141,7 +140,7 @@ export function ProfilePage() {
         </CardBody>
         <CardFooter className="justify-end">
           <Button size="sm" onClick={savePassword} loading={passwordMutation.isPending}>
-            Perbarui password
+            Update password
           </Button>
         </CardFooter>
       </Card>

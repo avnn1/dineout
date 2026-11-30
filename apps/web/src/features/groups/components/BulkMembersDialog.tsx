@@ -35,7 +35,7 @@ export function BulkMembersDialog({
 
   const addRow = () => {
     if (rows.length >= 50) {
-      setError("Maksimal 50 akun per batch");
+      setError("At most 50 accounts per batch");
       return;
     }
     setRows((prev) => [...prev, emptyRow()]);
@@ -57,14 +57,14 @@ export function BulkMembersDialog({
     for (const [index, row] of rows.entries()) {
       const result = bulkMemberRowSchema.safeParse(row);
       if (!result.success) {
-        setError(`Baris ${index + 1}: ${result.error.issues[0]?.message ?? "tidak valid"}`);
+        setError(`Row ${index + 1}: ${result.error.issues[0]?.message ?? "is invalid"}`);
         return;
       }
       parsed.push(result.data);
     }
     mutation.mutate(parsed, {
       onSuccess: (data) => {
-        toast(`${data.created.length} akun dibuat`, { variant: "success" });
+        toast(`${data.created.length} ${data.created.length === 1 ? "account" : "accounts"} created`, { variant: "success" });
         close();
       },
       onError: (err) => setError(errorMessage(err)),
@@ -75,13 +75,13 @@ export function BulkMembersDialog({
     <Dialog
       open={open}
       onClose={close}
-      title="Tambah akun anggota"
-      description="Username unik di grup ini. Password minimal 8 karakter."
+      title="Add member accounts"
+      description="Usernames are unique within this group. Passwords need at least 8 characters."
       className="max-w-2xl"
     >
       <div className="space-y-2.5">
         <div className="hidden grid-cols-[1.1fr_1fr_0.9fr_auto] gap-2 px-0.5 text-2xs uppercase tracking-wide text-muted-foreground sm:grid">
-          <span>Nama</span>
+          <span>Name</span>
           <span>Username</span>
           <span>Password</span>
           <span />
@@ -92,7 +92,7 @@ export function BulkMembersDialog({
             className="grid gap-2 rounded-md border border-border p-2 sm:grid-cols-[1.1fr_1fr_0.9fr_auto] sm:border-0 sm:p-0"
           >
             <Input
-              placeholder="Nama anggota"
+              placeholder="Member name"
               value={row.displayName}
               onChange={(e) => update(index, "displayName", e.target.value)}
             />
@@ -112,7 +112,7 @@ export function BulkMembersDialog({
               variant="ghost"
               size="icon"
               onClick={() => removeRow(index)}
-              aria-label="Hapus baris"
+              aria-label="Remove row"
               disabled={rows.length === 1}
             >
               <Trash2 className="h-4 w-4" />
@@ -121,17 +121,17 @@ export function BulkMembersDialog({
         ))}
 
         <Button type="button" variant="outline" size="sm" onClick={addRow}>
-          <Plus className="h-3.5 w-3.5" /> Tambah baris
+          <Plus className="h-3.5 w-3.5" /> Add row
         </Button>
 
         <FormError>{error}</FormError>
 
         <div className="flex justify-end gap-2 pt-1">
           <Button type="button" variant="outline" onClick={close}>
-            Batal
+            Cancel
           </Button>
           <Button type="button" loading={mutation.isPending} onClick={submit}>
-            Simpan semua
+            Save all
           </Button>
         </div>
       </div>

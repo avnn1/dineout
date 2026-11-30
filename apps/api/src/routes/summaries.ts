@@ -83,7 +83,7 @@ router.post("/votes/:id/summaries/manual", async (req, res, next) => {
     const { vote, role } = await getVoteAccess(user.id, req.params.id);
     if (role !== "admin" && role !== "mod") throw forbidden();
     if (new Date() < vote.voteDeadline) {
-      throw badRequest("Voting masih berjalan. Rekap dibuat setelah batas voting lewat.");
+      throw badRequest("Voting is still open. A recap can be created once the voting deadline passes.");
     }
     const input = saveManualSummarySchema.parse(req.body);
     const summary = await saveSummary(vote.id, user.id, input.items);
@@ -99,7 +99,7 @@ router.get("/summaries/:id", async (req, res, next) => {
       where: { id: req.params.id },
       include: { items: true, maker: { select: { displayName: true } }, vote: true },
     });
-    if (!summary) throw notFound("Rekap tidak ditemukan");
+    if (!summary) throw notFound("Recap not found");
     const { role } = await getVoteAccess(req.currentUser!.id, summary.voteId);
     if (role !== "admin" && role !== "mod") throw forbidden();
     res.json({ summary: serializeSummary(summary), voteId: summary.voteId });

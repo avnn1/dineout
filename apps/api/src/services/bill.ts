@@ -101,8 +101,8 @@ export function matchPrice(
 }
 
 /**
- * Hitung total per user dari pesanan mentah dan daftar harga.
- * Item yang tidak punya harga dihitung 0 dan dilaporkan sebagai warning.
+ * Compute each user’s total from raw orders and the price list.
+ * Items without a price count as 0 and are reported as a warning.
  */
 export function computeBill(
   orders: BillOrderInput[],
@@ -163,9 +163,9 @@ export function computeBill(
 
   for (const item of unmatched.values()) {
     warnings.push({
-      message: `Harga untuk "${item.name}" (${
-        item.itemType === "food" ? "makanan" : "minuman"
-      }) belum diisi, item dihitung Rp0.`,
+      message: `No price set for "${item.name}" (${
+        item.itemType === "food" ? "food" : "drinks"
+      }), so it counts as Rp0.`,
     });
   }
 
@@ -174,7 +174,7 @@ export function computeBill(
     if (!ordererIds.has(subsidy.userId) && (subsidy.foodSubsidy > 0 || subsidy.drinkSubsidy > 0)) {
       warnings.push({
         userId: subsidy.userId,
-        message: "Subsidi diisi untuk anggota yang tidak punya pesanan, subsidi diabaikan.",
+        message: "A subsidy was set for a member with no orders, so it was ignored.",
       });
     }
   }

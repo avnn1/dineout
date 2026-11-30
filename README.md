@@ -1,31 +1,31 @@
 # DineOut
 
-Aplikasi patungan makan untuk tim: admin membuat grup, semua anggota voting tempat makan, mengisi pesanan sebelum batas waktu, lalu admin membuat rekap dan tagihan per orang.
+A team lunch-splitting app: an admin creates a group, everyone votes on a place, members fill in their orders before the deadline, then the admin builds a recap and a per-person bill.
 
-Monorepo berisi:
+Monorepo layout:
 
-| Path | Isi |
+| Path | Contents |
 | --- | --- |
-| `apps/api` | Express + TypeScript + Prisma (MySQL), auth cookie JWT, upload menu, perhitungan tagihan |
+| `apps/api` | Express + TypeScript + Prisma (MySQL), JWT cookie auth, menu upload, bill calculation |
 | `apps/web` | React 18 + Vite + TypeScript, TanStack Query, React Hook Form + Zod, Tailwind, PWA |
-| `packages/shared` | Skema Zod, konstanta, dan fungsi perhitungan tagihan yang dipakai API & web |
+| `packages/shared` | Zod schemas, constants, and bill calculation helpers shared by API & web |
 
-## Prasyarat
+## Requirements
 
 - Node.js 20+
 - pnpm 10 (`npm i -g pnpm`)
-- MySQL 8 yang berjalan lokal
+- MySQL 8 running locally
 
-## Menjalankan
+## Running
 
 ```bash
 pnpm install
 
-# Siapkan environment API
+# Set up the API environment
 cp apps/api/.env.example apps/api/.env
-# lalu isi DATABASE_URL dan JWT_SECRET (lihat komentar di file)
+# then fill in DATABASE_URL and JWT_SECRET (see the comments in the file)
 
-# Buat database bila belum ada
+# Create the database if it doesn't exist yet
 mysql -u root -p -e "CREATE DATABASE dineout CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
 
 pnpm db:migrate
@@ -36,52 +36,52 @@ pnpm dev
 - Web: http://localhost:5173
 - API: http://localhost:3001 (health check: `/api/health`)
 
-`pnpm dev` menjalankan API dan web sekaligus. Untuk terpisah: `pnpm dev:api` dan `pnpm dev:web`.
+`pnpm dev` runs the API and the web app together. To run them separately: `pnpm dev:api` and `pnpm dev:web`.
 
-## Akun demo (hasil seed)
+## Demo accounts (from the seed)
 
-| Peran | Kredensial |
+| Role | Credentials |
 | --- | --- |
 | Admin | `admin@dineout.test` / `admin12345` |
-| Member (mod) | grup “Kantor Senja”, username `budi` / `member12345` |
-| Member | grup “Kantor Senja”, username `andi` / `member12345` |
-| Member | grup “Kantor Senja”, username `citra` / `member12345` |
+| Member (mod) | group "Kantor Senja", username `budi` / `member12345` |
+| Member | group "Kantor Senja", username `andi` / `member12345` |
+| Member | group "Kantor Senja", username `citra` / `member12345` |
 
-Seed membuat 4 voting multi-tempat: satu masih voting (3 tempat), satu menunggu putaran ulang karena suara seri (2 tempat), satu masa pemesanan dengan menu dan pesanan (3 tempat), dan satu selesai lengkap dengan rekap serta tagihan (2 tempat).
+The seed creates 4 multi-place votes: one still voting (3 places), one waiting for a runoff after a tie (2 places), one in the ordering phase with a menu and orders (3 places), and one fully finished with a recap and a bill (2 places).
 
-## Perintah penting
+## Key commands
 
 ```bash
-pnpm typecheck          # typecheck semua workspace (web & api)
-pnpm test               # unit test status/pemenang voting & perhitungan tagihan
+pnpm typecheck          # typecheck every workspace (web & api)
+pnpm test               # unit tests for vote status/winner and bill calculation
 pnpm build              # build API + web
 pnpm db:migrate         # prisma migrate dev
-pnpm db:seed            # isi data demo
+pnpm db:seed            # load demo data
 ```
 
-## Catatan perilaku
+## Behavior notes
 
-- **Auth**: access token 15 menit di cookie `dineout_at`, refresh token 7 hari di `dineout_rt` dan dirotasi setiap refresh. Logout menghapus keduanya.
-- **Voting tempat**: satu sesi berisi 2–10 tempat (nama + link Google Maps). Setiap anggota memilih satu tempat dan bisa mengubah pilihan sampai batas voting. Setelah batas voting, tempat dengan suara terbanyak otomatis menjadi pemenang; bila suara terbanyak seri, admin/mod membuka **putaran voting ulang** yang hanya berisi tempat yang seri. Pilihan semua anggota dikosongkan, tempat lain tetap tampil dengan tanda tersingkir, dan putaran diulang sampai ada satu pemenang.
-- **Status voting** dihitung dari waktu server: `open` sebelum batas voting, `pending` setelah batas voting bila pemenang belum ada (seri) atau menu pemenang belum diunggah, `ordering` setelah menu diunggah sampai batas pesanan, lalu `closed`. Form pesanan hanya terbuka pada fase `ordering`.
-- **Menu setelah pemenang**: menu (teks dan/atau screenshot) diunggah admin/mod setelah batas voting dan pemenang tunggal sudah ada. Saat mengunggah menu, admin juga menetapkan batas isi form. Nama dan link Maps tempat pemenang otomatis dipakai untuk voting tersebut.
-- **Edit voting**: daftar tempat dan batas voting hanya bisa diubah sebelum batas voting; daftar tempat terkunci begitu ada anggota yang memilih.
-- **Rekap** hanya bisa dibuat admin/mod setelah batas voting lewat dan menu sudah diunggah (fase `ordering`/`closed`). Rekap dibuat manual dengan menggabungkan pesanan yang sama, lalu disimpan sebagai snapshot; perubahan pesanan setelahnya tidak mengubah tagihan lama.
-- **Tagihan** mencocokkan nama item pesanan ke daftar harga (exact → substring → kemiripan kata). Item tanpa harga dihitung Rp0 dan muncul sebagai catatan. Subsidi bersifat per kategori (makanan/minuman); sisa subsidi yang melebihi tagihan hangus dan dilaporkan di “Catatan perhitungan”.
-- **Upload menu** disimpan sebagai WebP di `apps/api/uploads` (di-serve di `/uploads/...`).
-- **Uang** disimpan sebagai `BigInt` rupiah di database dan dikirim sebagai number di API.
+- **Auth**: a 15-minute access token in the `dineout_at` cookie, a 7-day refresh token in `dineout_rt` that rotates on every refresh. Logout clears both.
+- **Place vote**: a session holds 2–10 places (name + Google Maps link). Each member picks one place and can change it until the voting deadline. After the deadline, the place with the most votes wins automatically; on a tie, an admin/mod starts a **runoff** containing only the tied places. Everyone's pick is cleared, the other places stay visible marked as eliminated, and rounds repeat until there is a single winner.
+- **Vote status** is derived from server time: `open` before the voting deadline, `pending` after the deadline when there is no winner yet (a tie) or the winner's menu hasn't been uploaded, `ordering` from the menu upload until the order deadline, then `closed`. The order form is only open in the `ordering` phase.
+- **Menu after the winner**: the menu (text and/or screenshot) is uploaded by an admin/mod after the voting deadline once there is a single winner. Uploading the menu also sets the order deadline. The winning place's name and Maps link are used for that vote automatically.
+- **Editing a vote**: the place list and voting deadline can only change before the voting deadline; the place list locks as soon as a member has voted.
+- **Recap** can only be created by an admin/mod after the voting deadline has passed and the menu is uploaded (`ordering`/`closed` phase). A recap is built manually by merging identical orders, then saved as a snapshot; later order changes don't alter older bills.
+- **Bills** match order item names against the price list (exact → substring → word similarity). Items without a price count as Rp0 and show up as a note. Subsidies are per category (food/drinks); leftover subsidy beyond the bill is forfeited and reported under "Calculation notes".
+- **Menu uploads** are stored as WebP in `apps/api/uploads` (served at `/uploads/...`).
+- **Money** is stored as `BigInt` rupiah in the database and sent as a number through the API.
 
-## Struktur singkat API
+## API overview
 
 - `POST /api/auth/admin/register`, `POST /api/auth/admin/login`, `POST /api/auth/member/login`, `POST /api/auth/refresh`, `POST /api/auth/logout`, `GET /api/auth/me`
-- `GET /api/groups`, `POST /api/groups`, `GET /api/groups/:id`, anggota & voting grup
+- `GET /api/groups`, `POST /api/groups`, `GET /api/groups/:id`, group members & votes
 - `POST /api/groups/:groupId/votes`, `GET|PATCH /api/votes/:id`
 - `PUT|DELETE /api/votes/:id/ballot`, `PUT /api/votes/:id/menu`, `POST /api/votes/:id/runoff`
-- Pesanan `PUT /api/votes/:id/orders/me`, `GET /api/votes/:id/orders`
+- Orders `PUT /api/votes/:id/orders/me`, `GET /api/votes/:id/orders`
 - `POST /api/votes/:id/summaries/manual`
 - `POST /api/summaries/:id/bills`, `GET /api/bills/:id`, `GET /api/votes/:id/bills`
 - `GET|PATCH /api/profile`
 
-## Lisensi
+## License
 
-Proyek internal, belum dipublikasikan.
+Internal project, not published yet.

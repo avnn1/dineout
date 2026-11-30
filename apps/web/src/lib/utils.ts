@@ -1,7 +1,7 @@
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
 import { formatInTimeZone } from "date-fns-tz";
-import { id as localeId } from "date-fns/locale";
+import { enUS as localeEn } from "date-fns/locale";
 import { TIMEZONE, formatRupiah } from "@dineout/shared";
 
 export function cn(...inputs: ClassValue[]) {
@@ -12,20 +12,20 @@ export { formatRupiah, TIMEZONE };
 
 export function formatDate(iso: string | null | undefined): string {
   if (!iso) return "—";
-  return formatInTimeZone(new Date(iso), TIMEZONE, "d MMM yyyy, HH.mm", { locale: localeId });
+  return formatInTimeZone(new Date(iso), TIMEZONE, "MMM d, yyyy · HH:mm", { locale: localeEn });
 }
 
 export function formatDateShort(iso: string | null | undefined): string {
   if (!iso) return "—";
-  return formatInTimeZone(new Date(iso), TIMEZONE, "d MMM, HH.mm", { locale: localeId });
+  return formatInTimeZone(new Date(iso), TIMEZONE, "MMM d, HH:mm", { locale: localeEn });
 }
 
 export function formatDateOnly(iso: string | null | undefined): string {
   if (!iso) return "—";
-  return formatInTimeZone(new Date(iso), TIMEZONE, "d MMM yyyy", { locale: localeId });
+  return formatInTimeZone(new Date(iso), TIMEZONE, "MMM d, yyyy", { locale: localeEn });
 }
 
-/** Untuk input datetime-local, dalam zona Asia/Jakarta. */
+/** For datetime-local inputs, in the Asia/Jakarta zone. */
 export function toJakartaInput(iso: string | null | undefined): string {
   if (!iso) return "";
   return formatInTimeZone(new Date(iso), TIMEZONE, "yyyy-MM-dd'T'HH:mm");
@@ -35,7 +35,7 @@ export function nowJakartaInput(): string {
   return formatInTimeZone(new Date(), TIMEZONE, "yyyy-MM-dd'T'HH:mm");
 }
 
-/** Nilai datetime-local untuk `date`, dibulatkan ke menit. */
+/** datetime-local value for `date`, rounded to the minute. */
 export function jakartaInputAt(date: Date): string {
   return formatInTimeZone(date, TIMEZONE, "yyyy-MM-dd'T'HH:mm");
 }
@@ -49,7 +49,7 @@ export function defaultOrderDeadline(): string {
 }
 
 export function fromJakartaInput(value: string): string {
-  // datetime-local tidak membawa zona; perlakukan sebagai waktu Asia/Jakarta.
+  // datetime-local carries no zone; treat it as Asia/Jakarta time.
   return new Date(`${value}:00+07:00`).toISOString();
 }
 
@@ -72,8 +72,8 @@ export function countdown(target: string, now = Date.now()): CountdownParts {
       hours: 0,
       minutes: 0,
       seconds: 0,
-      label: "Berakhir",
-      shortLabel: "Berakhir",
+      label: "Ended",
+      shortLabel: "Ended",
     };
   }
   const seconds = Math.floor(diff / 1000);
@@ -82,13 +82,12 @@ export function countdown(target: string, now = Date.now()): CountdownParts {
   const minutes = Math.floor((seconds % 3600) / 60);
   const rest = seconds % 60;
   const parts = [
-    days > 0 ? `${days} hari` : null,
-    `${String(hours).padStart(2, "0")} jam`,
-    `${String(minutes).padStart(2, "0")} mnt`,
-    days === 0 ? `${String(rest).padStart(2, "0")} dtk` : null,
+    days > 0 ? `${days}d` : null,
+    `${String(hours).padStart(2, "0")}h`,
+    `${String(minutes).padStart(2, "0")}m`,
+    days === 0 ? `${String(rest).padStart(2, "0")}s` : null,
   ].filter(Boolean);
-  const shortLabel =
-    days > 0 ? `${days}h ${hours}j` : `${hours}j ${String(minutes).padStart(2, "0")}m`;
+  const shortLabel = days > 0 ? `${days}d ${hours}h` : `${hours}h ${String(minutes).padStart(2, "0")}m`;
   return {
     expired: false,
     days,
@@ -118,7 +117,7 @@ export function hostOf(url: string): string {
 }
 
 export function pluralPeople(count: number): string {
-  return `${count} orang`;
+  return `${count} ${count === 1 ? "person" : "people"}`;
 }
 
 export async function copyText(text: string): Promise<void> {

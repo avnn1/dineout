@@ -22,7 +22,7 @@ router.use(requireAuth);
 
 function parseDeadline(value: string, label: string): Date {
   const date = new Date(value);
-  if (Number.isNaN(date.getTime())) throw badRequest(`${label} tidak valid`);
+  if (Number.isNaN(date.getTime())) throw badRequest(`Invalid ${label}`);
   return date;
 }
 
@@ -36,7 +36,7 @@ async function loadVoteDetail(voteId: string) {
   });
 }
 
-/* -------------------------------------------------- daftar & buat voting */
+/* ------------------------------------------------------ list & create votes */
 
 router.get("/groups/:groupId/votes", requireGroupMember(), async (req, res, next) => {
   try {
@@ -74,9 +74,9 @@ router.post(
     try {
       const user = req.currentUser!;
       const input = createVoteSchema.parse(req.body);
-      const voteDeadline = parseDeadline(input.voteDeadline, "Batas voting");
+      const voteDeadline = parseDeadline(input.voteDeadline, "voting deadline");
       if (voteDeadline <= new Date()) {
-        throw badRequest("Batas voting harus setelah waktu sekarang");
+        throw badRequest("The voting deadline must be in the future");
       }
 
       const vote = await prisma.$transaction(async (tx) => {
@@ -85,8 +85,8 @@ router.post(
           data: {
             id: voteId,
             groupId: req.params.groupId,
-            // Nama toko diisi otomatis setelah pemenang voting diketahui.
-            storeName: "Voting tempat makan",
+            // The store name is filled in automatically once the vote has a winner.
+            storeName: "Place vote",
             mapsUrl: "https://maps.google.com",
             voteDeadline,
             createdBy: user.id,
@@ -147,27 +147,27 @@ router.patch("/votes/:id", async (req, res, next) => {
     const user = req.currentUser!;
     const { vote, role } = await getVoteAccess(user.id, req.params.id);
     if (role !== "admin" && role !== "mod") {
-      throw forbidden("Role Anda tidak diizinkan untuk aksi ini");
+      throw forbidden("Your role can’t do this");
     }
     if (new Date() >= vote.voteDeadline) {
-      throw badRequest("Batas voting sudah lewat, voting tidak bisa diedit");
+      throw badRequest("The voting deadline has passed, so the vote can’t be edited");
     }
 
     const input = updateVoteSchema.parse(req.body);
     const voteDeadline = input.voteDeadline
-      ? parseDeadline(input.voteDeadline, "Batas voting")
+      ? parseDeadline(input.voteDeadline, "voting deadline")
       : vote.voteDeadline;
     if (input.voteDeadline && voteDeadline <= new Date()) {
-      throw badRequest("Batas voting baru harus setelah waktu sekarang");
+      throw badRequest("The new voting deadline must be in the future");
     }
 
     if (input.options) {
       if (vote.round > 1) {
-        throw badRequest("Daftar tempat terkunci pada putaran voting ulang");
+        throw badRequest("The place list is locked during a runoff");
       }
       const ballotCount = await prisma.voteBallot.count({ where: { voteId: vote.id } });
       if (ballotCount > 0) {
-        throw badRequest("Tempat tidak bisa diubah karena anggota sudah mulai memilih");
+        throw badRequest("Places can’t change once members have started voting");
       }
     }
 
@@ -197,14 +197,14 @@ router.patch("/votes/:id", async (req, res, next) => {
   }
 });
 
-/* ------------------------------------------------------------ suara tempat */
+/* ------------------------------------------------------------------ ballots */
 
 router.put("/votes/:id/ballot", async (req, res, next) => {
   try {
     const userId = req.currentUser!.id;
     const { vote } = await getVoteAccess(userId, req.params.id);
     if (new Date() >= vote.voteDeadline) {
-      throw badRequest("Batas voting sudah lewat, pilihan tidak bisa diubah");
+      throw badRequest("The voting deadline has passed, so picks can’t change");
     }
 
     const input = castBallotSchema.parse(req.body);
@@ -212,7 +212,7 @@ router.put("/votes/:id/ballot", async (req, res, next) => {
       where: { id: input.optionId, voteId: vote.id, eliminatedRound: null },
       select: { id: true },
     });
-    if (!option) throw badRequest("Tempat tidak ditemukan pada putaran voting ini");
+    if (!option) throw badRequest("That place isn’t in this voting round");
 
     await prisma.voteBallot.upsert({
       where: { voteId_userId: { voteId: vote.id, userId } },
@@ -232,7 +232,7 @@ router.delete("/votes/:id/ballot", async (req, res, next) => {
     const userId = req.currentUser!.id;
     const { vote } = await getVoteAccess(userId, req.params.id);
     if (new Date() >= vote.voteDeadline) {
-      throw badRequest("Batas voting sudah lewat, pilihan tidak bisa diubah");
+      throw badRequest("The voting deadline has passed, so picks can’t change");
     }
 
     await prisma.voteBallot.deleteMany({ where: { voteId: vote.id, userId } });
@@ -243,33 +243,33 @@ router.delete("/votes/:id/ballot", async (req, res, next) => {
   }
 });
 
-/* -------------------------------------------------- putaran voting ulang */
+/* ------------------------------------------------------------------- runoff */
 
 router.post("/votes/:id/runoff", async (req, res, next) => {
   try {
     const user = req.currentUser!;
     const { vote, role } = await getVoteAccess(user.id, req.params.id);
     if (role !== "admin" && role !== "mod") {
-      throw forbidden("Role Anda tidak diizinkan untuk aksi ini");
+      throw forbidden("Your role can’t do this");
     }
     const now = new Date();
     if (now < vote.voteDeadline) {
-      throw badRequest("Batas voting belum lewat, putaran baru belum bisa dibuka");
+      throw badRequest("The voting deadline hasn’t passed yet, so a new round can’t start");
     }
     if (vote.menuText || vote.menuImagePath) {
-      throw badRequest("Menu sudah diunggah, voting tidak bisa diulang");
+      throw badRequest("The menu is already uploaded, so the vote can’t be re-run");
     }
 
     const input = startRunoffSchema.parse(req.body);
-    const voteDeadline = parseDeadline(input.voteDeadline, "Batas voting putaran baru");
+    const voteDeadline = parseDeadline(input.voteDeadline, "new voting deadline");
     if (voteDeadline <= now) {
-      throw badRequest("Batas voting putaran baru harus setelah waktu sekarang");
+      throw badRequest("The new voting deadline must be in the future");
     }
 
     const detail = await loadVoteDetail(vote.id);
     const active = detail.options.filter((option) => option.eliminatedRound === null);
     if (active.length < 2) {
-      throw badRequest("Tempat yang tersisa tidak cukup untuk putaran baru");
+      throw badRequest("Not enough places remain for a new round");
     }
 
     const activeIds = active.map((option) => option.id);
@@ -278,10 +278,10 @@ router.post("/votes/:id/runoff", async (req, res, next) => {
       detail.ballots.map((ballot) => ballot.optionId),
     );
     if (max > 0 && leaders.length === 1) {
-      throw badRequest("Voting sudah punya pemenang. Lanjut unggah menu");
+      throw badRequest("The vote already has a winner. Upload the menu instead");
     }
 
-    // Tanpa suara sama sekali, semua tempat aktif ikut dipilih ulang.
+    // With no votes at all, every active place is back in the runoff.
     const keep = new Set(leaders.length > 0 ? leaders : activeIds);
     const round = vote.round + 1;
 
@@ -313,7 +313,7 @@ router.post("/votes/:id/runoff", async (req, res, next) => {
   }
 });
 
-/* --------------------------------------------------- menu tempat pemenang */
+/* ------------------------------------------------------- winning place menu */
 
 router.put("/votes/:id/menu", uploadMenuImage.single("menuImage"), async (req, res, next) => {
   let savedImage: string | null = null;
@@ -322,21 +322,21 @@ router.put("/votes/:id/menu", uploadMenuImage.single("menuImage"), async (req, r
     const user = req.currentUser!;
     const { vote, role } = await getVoteAccess(user.id, req.params.id);
     if (role !== "admin" && role !== "mod") {
-      throw forbidden("Role Anda tidak diizinkan untuk aksi ini");
+      throw forbidden("Your role can’t do this");
     }
     const now = new Date();
     if (now < vote.voteDeadline) {
-      throw badRequest("Menu diunggah setelah batas voting dan tempat pemenang ditentukan");
+      throw badRequest("The menu is uploaded after the voting deadline once a winning place is decided");
     }
     const menuUploaded = Boolean(vote.menuText || vote.menuImagePath);
     if (menuUploaded && vote.orderDeadline && now >= vote.orderDeadline) {
-      throw badRequest("Voting ini sudah selesai");
+      throw badRequest("This vote is already closed");
     }
 
     const input = uploadVoteMenuSchema.parse(req.body);
-    const orderDeadline = parseDeadline(input.orderDeadline, "Batas isi form");
+    const orderDeadline = parseDeadline(input.orderDeadline, "order deadline");
     if (orderDeadline <= now) {
-      throw badRequest("Batas isi form harus setelah waktu sekarang");
+      throw badRequest("The order deadline must be in the future");
     }
 
     const detail = await loadVoteDetail(vote.id);
@@ -353,12 +353,12 @@ router.put("/votes/:id/menu", uploadMenuImage.single("menuImage"), async (req, r
     if (!winnerOptionId) {
       throw badRequest(
         optionIds.length === 0
-          ? "Voting ini belum punya tempat pilihan"
-          : "Voting belum punya pemenang. Buka putaran voting ulang bila suara seri",
+          ? "This vote has no places yet"
+          : "The vote has no winner yet. Start a runoff if the top places are tied",
       );
     }
     const winner = detail.options.find((option) => option.id === winnerOptionId);
-    if (!winner) throw badRequest("Tempat pemenang tidak ditemukan pada voting ini");
+    if (!winner) throw badRequest("The winning place isn’t in this vote");
 
     const menuText = input.menuText?.trim() || null;
     if (req.file) {
@@ -367,7 +367,7 @@ router.put("/votes/:id/menu", uploadMenuImage.single("menuImage"), async (req, r
     }
     const menuImagePath = savedImage ?? detail.menuImagePath;
     if (!menuText && !menuImagePath) {
-      throw badRequest("Isi teks menu atau unggah screenshot menu");
+      throw badRequest("Enter the menu text or upload a menu screenshot");
     }
 
     const updated = await prisma.vote.update({
@@ -395,7 +395,7 @@ router.put("/votes/:id/menu", uploadMenuImage.single("menuImage"), async (req, r
   }
 });
 
-/* --------------------------------------------------------- form pesanan */
+/* -------------------------------------------------------------- order form */
 
 router.get("/votes/:id/orders/me", async (req, res, next) => {
   try {
@@ -441,13 +441,13 @@ router.put("/votes/:id/orders/me", async (req, res, next) => {
       Boolean(vote.menuText || vote.menuImagePath),
     );
     if (status === "open") {
-      throw badRequest("Form pesanan dibuka setelah batas voting lewat");
+      throw badRequest("The order form opens after the voting deadline passes");
     }
     if (status === "pending") {
-      throw badRequest("Menu belum diunggah. Form pesanan dibuka setelah admin mengunggah menu");
+      throw badRequest("The menu isn’t uploaded yet. The order form opens once an admin uploads it");
     }
     if (status === "closed") {
-      throw badRequest("Batas isi form sudah lewat");
+      throw badRequest("The order deadline has passed");
     }
 
     const input = submitOrderSchema.parse(req.body);
@@ -514,7 +514,7 @@ router.get("/votes/:id/orders", async (req, res, next) => {
     const userId = req.currentUser!.id;
     const { vote, role } = await getVoteAccess(userId, req.params.id);
     if (role !== "admin" && role !== "mod") {
-      throw forbidden("Hanya admin dan mod yang bisa melihat rekap pesanan");
+      throw forbidden("Only admins and mods can view the order recap");
     }
 
     const members = await prisma.groupMember.findMany({

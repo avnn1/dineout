@@ -24,7 +24,7 @@ export const uploadMenuImage = multer({
   },
 });
 
-/** Kompres ke WebP (maks lebar 1600 px) dan simpan dengan nama acak. */
+/** Compress to WebP (max width 1600 px) and save under a random name. */
 export async function saveMenuImage(buffer: Buffer): Promise<string> {
   let output: Buffer;
   try {
@@ -34,7 +34,7 @@ export async function saveMenuImage(buffer: Buffer): Promise<string> {
       .webp({ quality: 80 })
       .toBuffer();
   } catch {
-    throw badRequest("Gambar menu tidak bisa dibaca");
+    throw badRequest("Couldn’t read the menu image");
   }
   const filename = `${randomId()}.webp`;
   await ensureUploadDir();

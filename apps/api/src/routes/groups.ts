@@ -19,7 +19,7 @@ import {
 
 const router = Router();
 
-/** Publik: daftar grup untuk pilihan saat member login. */
+/** Public: group list for the picker when a member signs in. */
 router.get("/public", async (_req, res, next) => {
   try {
     const groups = await prisma.group.findMany({
@@ -119,7 +119,7 @@ router.get("/:groupId", requireGroupMember(), async (req, res, next) => {
       where: { id: req.params.groupId },
       include: { _count: { select: { members: true, votes: true } } },
     });
-    if (!group) throw notFound("Grup tidak ditemukan");
+    if (!group) throw notFound("Group not found");
     res.json({
       group: {
         id: group.id,
@@ -184,7 +184,7 @@ router.post(
       const usernames = input.members.map((m) => m.username);
       const uniqueCheck = new Set(usernames);
       if (uniqueCheck.size !== usernames.length) {
-        throw badRequest("Ada username yang sama dalam daftar");
+        throw badRequest("The list contains a duplicate username");
       }
 
       const existing = await prisma.groupMember.findMany({
@@ -238,8 +238,8 @@ router.patch(
       const member = await prisma.groupMember.findUnique({
         where: { groupId_userId: { groupId: req.params.groupId, userId } },
       });
-      if (!member) throw notFound("Anggota tidak ditemukan");
-      if (member.role === "admin") throw badRequest("Role admin tidak bisa diubah");
+      if (!member) throw notFound("Member not found");
+      if (member.role === "admin") throw badRequest("The admin role can’t be changed");
 
       const updated = await prisma.groupMember.update({
         where: { groupId_userId: { groupId: req.params.groupId, userId } },
@@ -264,9 +264,9 @@ router.post(
         where: { groupId_userId: { groupId: req.params.groupId, userId } },
         include: { user: { select: { accountType: true } } },
       });
-      if (!member) throw notFound("Anggota tidak ditemukan");
+      if (!member) throw notFound("Member not found");
       if (member.user.accountType !== "member") {
-        throw badRequest("Password akun admin hanya bisa diubah sendiri lewat Profil");
+        throw badRequest("An admin password can only be changed by its owner in Profile");
       }
 
       await prisma.user.update({

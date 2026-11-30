@@ -25,6 +25,6 @@ async function main() {
 }
 
 main().catch((err) => {
-  logger.error({ err }, "gagal menjalankan server");
+  logger.error({ err }, "failed to start the server");
   process.exit(1);
 });

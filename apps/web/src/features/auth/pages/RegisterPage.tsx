@@ -4,17 +4,17 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
-import { ArrowLeft } from "lucide-react";
 import { registerAdminSchema } from "@dineout/shared";
 import { api, errorMessage } from "../../../lib/api";
 import { useAuth } from "../use-auth";
+import { BrandMark } from "../../../components/layout/BrandMark";
 import { Button } from "../../../components/ui/button";
 import { Field, FormError, Input } from "../../../components/ui/form";
 
 const formSchema = registerAdminSchema
-  .extend({ confirmPassword: z.string().min(1, "Konfirmasi password wajib diisi") })
+  .extend({ confirmPassword: z.string().min(1, "Please confirm your password") })
   .refine((data) => data.password === data.confirmPassword, {
-    message: "Password tidak sama",
+    message: "Passwords do not match",
     path: ["confirmPassword"],
   });
 
@@ -48,74 +48,71 @@ export function RegisterPage() {
   if (me) return <Navigate to="/" replace />;
 
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center px-4 py-10">
-      <Link
-        to="/login"
-        className="mb-6 inline-flex items-center gap-1.5 text-[13px] text-muted-foreground hover:text-foreground"
-      >
-        <ArrowLeft className="h-3.5 w-3.5" /> Kembali ke halaman masuk
-      </Link>
+    <div className="flex min-h-dvh flex-col justify-center px-5 py-10">
+      <div className="mx-auto w-full max-w-[360px]">
+        <div className="mb-7 flex flex-col items-center text-center">
+          <BrandMark className="h-11 w-11 rounded-xl" iconClassName="h-5 w-5" />
+          <h1 className="mt-4 text-xl font-semibold tracking-tight">Create an admin account</h1>
+          <p className="mt-1 text-[13px] text-muted-foreground">
+            Manage groups, members, and bills.
+          </p>
+        </div>
 
-      <div className="mb-6">
-        <p className="text-2xs uppercase tracking-[0.16em] text-primary">DineOut</p>
-        <h1 className="mt-2 text-2xl font-semibold tracking-tight">Daftar akun admin</h1>
-        <p className="mt-1.5 text-[13px] leading-relaxed text-muted-foreground">
-          Admin membuat grup, mengelola anggota, dan menyusun tagihan. Setelah mendaftar, buat grup
-          pertama Anda.
-        </p>
-      </div>
+        <div className="rounded-xl border border-border bg-card p-5 shadow-sm">
+          <form
+            className="space-y-3.5"
+            onSubmit={form.handleSubmit((values) => {
+              setError(null);
+              mutation.mutate(values);
+            })}
+          >
+            <Field label="Display name" error={form.formState.errors.displayName?.message}>
+              <Input placeholder="Your name" autoComplete="name" {...form.register("displayName")} />
+            </Field>
+            <Field label="Email" error={form.formState.errors.email?.message}>
+              <Input
+                type="email"
+                placeholder="name@email.com"
+                autoComplete="email"
+                {...form.register("email")}
+              />
+            </Field>
+            <Field
+              label="Password"
+              hint="At least 8 characters"
+              error={form.formState.errors.password?.message}
+            >
+              <Input
+                type="password"
+                placeholder="Password"
+                autoComplete="new-password"
+                {...form.register("password")}
+              />
+            </Field>
+            <Field label="Confirm password" error={form.formState.errors.confirmPassword?.message}>
+              <Input
+                type="password"
+                placeholder="Repeat password"
+                autoComplete="new-password"
+                {...form.register("confirmPassword")}
+              />
+            </Field>
 
-      <form
-        className="space-y-3.5"
-        onSubmit={form.handleSubmit((values) => {
-          setError(null);
-          mutation.mutate(values);
-        })}
-      >
-        <Field label="Nama tampilan" error={form.formState.errors.displayName?.message}>
-          <Input placeholder="Nama Anda" autoComplete="name" {...form.register("displayName")} />
-        </Field>
-        <Field label="Email" error={form.formState.errors.email?.message}>
-          <Input
-            type="email"
-            placeholder="nama@email.com"
-            autoComplete="email"
-            {...form.register("email")}
-          />
-        </Field>
-        <Field
-          label="Password"
-          hint="Minimal 8 karakter"
-          error={form.formState.errors.password?.message}
-        >
-          <Input
-            type="password"
-            placeholder="Password"
-            autoComplete="new-password"
-            {...form.register("password")}
-          />
-        </Field>
-        <Field label="Ulangi password" error={form.formState.errors.confirmPassword?.message}>
-          <Input
-            type="password"
-            placeholder="Ulangi password"
-            autoComplete="new-password"
-            {...form.register("confirmPassword")}
-          />
-        </Field>
+            <FormError>{error}</FormError>
 
-        <FormError>{error}</FormError>
+            <Button type="submit" fullWidth size="lg" loading={mutation.isPending}>
+              Create account
+            </Button>
+          </form>
+        </div>
 
-        <Button type="submit" fullWidth size="lg" loading={mutation.isPending}>
-          Buat akun admin
-        </Button>
-        <p className="text-center text-[13px] text-muted-foreground">
-          Sudah punya akun?{" "}
+        <p className="mt-6 text-center text-[13px] text-muted-foreground">
+          Already have an account?{" "}
           <Link to="/login" className="font-medium text-primary hover:underline">
-            Masuk
+            Sign in
           </Link>
         </p>
-      </form>
+      </div>
     </div>
   );
 }

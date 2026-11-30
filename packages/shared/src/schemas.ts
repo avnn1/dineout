@@ -4,24 +4,24 @@ import { LIMITS } from "./constants.js";
 const displayName = z
   .string()
   .trim()
-  .min(LIMITS.displayName.min, "Nama minimal 2 karakter")
-  .max(LIMITS.displayName.max, "Nama maksimal 100 karakter");
+  .min(LIMITS.displayName.min, "Name must be at least 2 characters")
+  .max(LIMITS.displayName.max, "Name must be at most 100 characters");
 
 const password = z
   .string()
-  .min(LIMITS.password.min, "Password minimal 8 karakter")
-  .max(LIMITS.password.max, "Password maksimal 72 karakter");
+  .min(LIMITS.password.min, "Password must be at least 8 characters")
+  .max(LIMITS.password.max, "Password must be at most 72 characters");
 
 export const usernameSchema = z
   .string()
   .trim()
   .toLowerCase()
-  .min(LIMITS.username.min, "Username minimal 3 karakter")
-  .max(LIMITS.username.max, "Username maksimal 50 karakter")
-  .regex(/^[a-z0-9._-]+$/, "Username hanya boleh huruf, angka, titik, garis bawah, dan strip");
+  .min(LIMITS.username.min, "Username must be at least 3 characters")
+  .max(LIMITS.username.max, "Username must be at most 50 characters")
+  .regex(/^[a-z0-9._-]+$/, "Username may only contain letters, numbers, dots, underscores, and dashes");
 
-export const emailSchema = z.string().trim().toLowerCase().email("Format email tidak valid");
-export const uuidSchema = z.string().uuid("ID tidak valid");
+export const emailSchema = z.string().trim().toLowerCase().email("Enter a valid email address");
+export const uuidSchema = z.string().uuid("Invalid ID");
 
 export const registerAdminSchema = z.object({
   email: emailSchema,
@@ -32,19 +32,19 @@ export type RegisterAdminInput = z.infer<typeof registerAdminSchema>;
 
 export const loginAdminSchema = z.object({
   email: emailSchema,
-  password: z.string().min(1, "Password wajib diisi"),
+  password: z.string().min(1, "Password is required"),
 });
 export type LoginAdminInput = z.infer<typeof loginAdminSchema>;
 
 export const loginMemberSchema = z.object({
   groupId: uuidSchema,
   username: usernameSchema,
-  password: z.string().min(1, "Password wajib diisi"),
+  password: z.string().min(1, "Password is required"),
 });
 export type LoginMemberInput = z.infer<typeof loginMemberSchema>;
 
 export const changePasswordSchema = z.object({
-  currentPassword: z.string().min(1, "Password saat ini wajib diisi"),
+  currentPassword: z.string().min(1, "Current password is required"),
   newPassword: password,
 });
 export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
@@ -57,8 +57,8 @@ export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
 export const groupNameSchema = z
   .string()
   .trim()
-  .min(LIMITS.groupName.min, "Nama grup minimal 2 karakter")
-  .max(LIMITS.groupName.max, "Nama grup maksimal 100 karakter");
+  .min(LIMITS.groupName.min, "Group name must be at least 2 characters")
+  .max(LIMITS.groupName.max, "Group name must be at most 100 characters");
 
 export const createGroupSchema = z.object({
   name: groupNameSchema,
@@ -75,8 +75,8 @@ export type BulkMemberRow = z.infer<typeof bulkMemberRowSchema>;
 export const bulkMembersSchema = z.object({
   members: z
     .array(bulkMemberRowSchema)
-    .min(1, "Minimal satu akun")
-    .max(LIMITS.bulkMembers, "Maksimal 50 akun per batch"),
+    .min(1, "Add at least one account")
+    .max(LIMITS.bulkMembers, "At most 50 accounts per batch"),
 });
 export type BulkMembersInput = z.infer<typeof bulkMembersSchema>;
 
@@ -93,7 +93,7 @@ export type ResetMemberPasswordInput = z.infer<typeof resetMemberPasswordSchema>
 export const mapsUrlSchema = z
   .string()
   .trim()
-  .max(LIMITS.mapsUrl, "URL terlalu panjang")
+  .max(LIMITS.mapsUrl, "URL is too long")
   .refine((value) => {
     try {
       const url = new URL(value);
@@ -108,18 +108,18 @@ export const mapsUrlSchema = z
     } catch {
       return false;
     }
-  }, "Gunakan link Google Maps yang valid");
+  }, "Use a valid Google Maps link");
 
 const isoDate = z
   .string()
-  .datetime({ offset: true, message: "Format tanggal tidak valid" })
-  .or(z.string().datetime({ message: "Format tanggal tidak valid" }));
+  .datetime({ offset: true, message: "Invalid date format" })
+  .or(z.string().datetime({ message: "Invalid date format" }));
 
 const storeNameSchema = z
   .string()
   .trim()
-  .min(LIMITS.storeName.min, "Nama toko minimal 2 karakter")
-  .max(LIMITS.storeName.max, "Nama toko maksimal 150 karakter");
+  .min(LIMITS.storeName.min, "Place name must be at least 2 characters")
+  .max(LIMITS.storeName.max, "Place name must be at most 150 characters");
 
 export const voteOptionSchema = z.object({
   name: storeNameSchema,
@@ -129,8 +129,8 @@ export type VoteOptionInput = z.infer<typeof voteOptionSchema>;
 
 const voteOptionsSchema = z
   .array(voteOptionSchema)
-  .min(2, "Tambahkan minimal 2 tempat makan")
-  .max(10, "Maksimal 10 tempat makan")
+  .min(2, "Add at least 2 places")
+  .max(10, "At most 10 places")
   .superRefine((options, ctx) => {
     const seen = new Set<string>();
     options.forEach((option, index) => {
@@ -138,7 +138,7 @@ const voteOptionsSchema = z
       if (seen.has(key)) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
-          message: "Nama tempat tidak boleh sama",
+          message: "Place names must be unique",
           path: [index, "name"],
         });
       }
@@ -159,7 +159,7 @@ export const updateVoteSchema = z.object({
 export type UpdateVoteInput = z.infer<typeof updateVoteSchema>;
 
 export const castBallotSchema = z.object({
-  optionId: z.string().trim().min(1, "Pilih tempat terlebih dahulu"),
+  optionId: z.string().trim().min(1, "Pick a place first"),
 });
 export type CastBallotInput = z.infer<typeof castBallotSchema>;
 
@@ -167,7 +167,7 @@ export const uploadVoteMenuSchema = z.object({
   menuText: z
     .string()
     .trim()
-    .max(LIMITS.menuText, "Teks menu terlalu panjang")
+    .max(LIMITS.menuText, "Menu text is too long")
     .optional()
     .or(z.literal("")),
   orderDeadline: isoDate,
@@ -186,22 +186,22 @@ export const orderItemSchema = z.object({
   name: z
     .string()
     .trim()
-    .min(1, "Nama item wajib diisi")
-    .max(LIMITS.itemName, "Nama item maksimal 150 karakter"),
+    .min(1, "Item name is required")
+    .max(LIMITS.itemName, "Item name must be at most 150 characters"),
   qty: z
     .number()
-    .int("Jumlah harus bilangan bulat")
-    .min(LIMITS.qty.min, "Jumlah minimal 1")
-    .max(LIMITS.qty.max, "Jumlah maksimal 99"),
-  note: z.string().trim().max(LIMITS.itemNote, "Catatan maksimal 255 karakter").optional().or(z.literal("")),
+    .int("Quantity must be a whole number")
+    .min(LIMITS.qty.min, "Quantity must be at least 1")
+    .max(LIMITS.qty.max, "Quantity must be at most 99"),
+  note: z.string().trim().max(LIMITS.itemNote, "Note must be at most 255 characters").optional().or(z.literal("")),
 });
 export type OrderItemInput = z.infer<typeof orderItemSchema>;
 
 export const submitOrderSchema = z.object({
   items: z
     .array(orderItemSchema)
-    .min(1, "Isi minimal satu item")
-    .max(LIMITS.itemsPerOrder, "Maksimal 25 item per pesanan"),
+    .min(1, "Add at least one item")
+    .max(LIMITS.itemsPerOrder, "At most 25 items per order"),
 });
 export type SubmitOrderInput = z.infer<typeof submitOrderSchema>;
 
@@ -213,7 +213,7 @@ export const summaryItemSchema = z.object({
 export type SummaryItemInput = z.infer<typeof summaryItemSchema>;
 
 export const saveManualSummarySchema = z.object({
-  items: z.array(summaryItemSchema).min(1, "Minimal satu item").max(200),
+  items: z.array(summaryItemSchema).min(1, "At least one item").max(200),
 });
 export type SaveManualSummaryInput = z.infer<typeof saveManualSummarySchema>;
 
@@ -222,9 +222,9 @@ export const billPriceSchema = z.object({
   name: z.string().trim().min(1).max(LIMITS.itemName),
   price: z
     .number()
-    .int("Harga harus bilangan bulat")
-    .min(0, "Harga tidak boleh negatif")
-    .max(LIMITS.price, "Harga terlalu besar"),
+    .int("Price must be a whole number")
+    .min(0, "Price cannot be negative")
+    .max(LIMITS.price, "Price is too large"),
 });
 export type BillPriceInput = z.infer<typeof billPriceSchema>;
 
@@ -236,7 +236,7 @@ export const billSubsidySchema = z.object({
 export type BillSubsidyInput = z.infer<typeof billSubsidySchema>;
 
 export const createBillSchema = z.object({
-  prices: z.array(billPriceSchema).min(1, "Isi minimal satu harga").max(200),
+  prices: z.array(billPriceSchema).min(1, "Add at least one price").max(200),
   subsidies: z.array(billSubsidySchema).max(200).default([]),
 });
 export type CreateBillInput = z.infer<typeof createBillSchema>;

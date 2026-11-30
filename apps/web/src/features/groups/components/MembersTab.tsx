@@ -19,10 +19,10 @@ export function MembersTab({ groupId, canManage }: { groupId: string; canManage:
   const [newPassword, setNewPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
 
-  if (members.isLoading) return <LoadingBlock label="Memuat anggota" />;
+  if (members.isLoading) return <LoadingBlock label="Loading members" />;
 
   if (!members.data || members.data.members.length === 0) {
-    return <EmptyState title="Belum ada anggota" description="Tambahkan akun anggota lewat tombol di atas." />;
+    return <EmptyState title="No members yet" description="Add member accounts with the button above." />;
   }
 
   return (
@@ -38,7 +38,7 @@ export function MembersTab({ groupId, canManage }: { groupId: string; canManage:
               <RoleBadge role={member.role} />
             </div>
             <p className="mt-0.5 truncate text-2xs text-muted-foreground">
-              {member.username ? `@${member.username}` : member.email ?? "akun admin"}
+              {member.username ? `@${member.username}` : member.email ?? "admin account"}
             </p>
           </div>
 
@@ -47,15 +47,15 @@ export function MembersTab({ groupId, canManage }: { groupId: string; canManage:
               <Button
                 variant="ghost"
                 size="icon"
-                aria-label={member.role === "mod" ? "Cabut mod" : "Jadikan mod"}
-                title={member.role === "mod" ? "Cabut mod" : "Jadikan mod"}
+                aria-label={member.role === "mod" ? "Remove mod" : "Make mod"}
+                title={member.role === "mod" ? "Remove mod" : "Make mod"}
                 disabled={roleMutation.isPending}
                 onClick={() =>
                   roleMutation.mutate(
                     { userId: member.userId, role: member.role === "mod" ? "member" : "mod" },
                     {
                       onSuccess: () =>
-                        toast(member.role === "mod" ? "Tag mod dicabut" : "Tag mod diberikan", {
+                        toast(member.role === "mod" ? "Mod role removed" : "Mod role granted", {
                           variant: "success",
                         }),
                       onError: (err) => toast(errorMessage(err), { variant: "error" }),
@@ -91,7 +91,7 @@ export function MembersTab({ groupId, canManage }: { groupId: string; canManage:
         open={Boolean(resetTarget)}
         onClose={() => setResetTarget(null)}
         title="Reset password"
-        description={resetTarget ? `Buat password baru untuk ${resetTarget.displayName}.` : undefined}
+        description={resetTarget ? `Set a new password for ${resetTarget.displayName}.` : undefined}
       >
         <form
           className="space-y-3.5"
@@ -103,7 +103,7 @@ export function MembersTab({ groupId, canManage }: { groupId: string; canManage:
               { userId: resetTarget.userId, newPassword },
               {
                 onSuccess: () => {
-                  toast("Password diperbarui", { variant: "success" });
+                  toast("Password updated", { variant: "success" });
                   setResetTarget(null);
                 },
                 onError: (err) => setError(errorMessage(err)),
@@ -111,25 +111,25 @@ export function MembersTab({ groupId, canManage }: { groupId: string; canManage:
             );
           }}
         >
-          <Field label="Password baru" hint="Minimal 8 karakter">
+          <Field label="New password" hint="At least 8 characters">
             <Input
               type="text"
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
-              placeholder="Password baru"
+              placeholder="New password"
             />
           </Field>
           {newPassword.length > 0 && newPassword.length < 8 ? (
-            <FormError>Password minimal 8 karakter</FormError>
+            <FormError>Password must be at least 8 characters</FormError>
           ) : (
             <FormError>{error}</FormError>
           )}
           <div className="flex justify-end gap-2">
             <Button type="button" variant="outline" onClick={() => setResetTarget(null)}>
-              Batal
+              Cancel
             </Button>
             <Button type="submit" loading={passwordMutation.isPending} disabled={newPassword.length < 8}>
-              Simpan
+              Save
             </Button>
           </div>
         </form>
@@ -138,7 +138,7 @@ export function MembersTab({ groupId, canManage }: { groupId: string; canManage:
       <div className="flex items-center gap-2 bg-muted/40 px-4 py-2.5">
         <Badge variant="outline">Info</Badge>
         <p className="text-2xs text-muted-foreground">
-          Mod dapat membuat dan mengedit voting. Hanya admin yang bisa membuat tagihan.
+          Mods can create and edit votes. Only admins can create bills.
         </p>
       </div>
     </div>

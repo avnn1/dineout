@@ -32,9 +32,9 @@ export function Badge({
 
 const statusMap: Record<VoteStatus, { label: string; variant: Variant }> = {
   open: { label: "Voting", variant: "warning" },
-  pending: { label: "Menunggu menu", variant: "warning" },
-  ordering: { label: "Isi pesanan", variant: "primary" },
-  closed: { label: "Selesai", variant: "neutral" },
+  pending: { label: "Awaiting menu", variant: "warning" },
+  ordering: { label: "Ordering", variant: "primary" },
+  closed: { label: "Closed", variant: "neutral" },
 };
 
 export function StatusBadge({
@@ -47,10 +47,10 @@ export function StatusBadge({
   needsRunoff?: boolean;
 }) {
   if (status === "pending" && needsRunoff) {
-    return <Badge variant="warning">Putaran ulang</Badge>;
+    return <Badge variant="warning">Runoff</Badge>;
   }
   if (status === "open" && round > 1) {
-    return <Badge variant="warning">Putaran {round}</Badge>;
+    return <Badge variant="warning">Round {round}</Badge>;
   }
   const info = statusMap[status];
   return <Badge variant={info.variant}>{info.label}</Badge>;

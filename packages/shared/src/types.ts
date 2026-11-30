@@ -34,7 +34,7 @@ export interface VoteOptionSummary {
   mapsUrl: string;
   voteCount: number;
   isWinner: boolean;
-  /** Putaran saat tempat ini tersingkir; null bila masih ikut voting. */
+  /** The round this place was eliminated in; null while it is still in the vote. */
   eliminatedRound: number | null;
 }
 
@@ -49,13 +49,13 @@ export interface VoteSummary {
   voteDeadline: string;
   orderDeadline: string | null;
   status: VoteStatus;
-  /** Putaran voting berjalan; mulai dari 1 dan bertambah setiap kali seri diulang. */
+  /** The current voting round; starts at 1 and increases each time a tie is re-run. */
   round: number;
   options: VoteOptionSummary[];
-  /** Tempat dengan suara terbanyak pada putaran berjalan. */
+  /** Places with the most votes in the current round. */
   leaders: string[];
   winnerOptionId: string | null;
-  /** true bila batas voting lewat tanpa pemenang sehingga perlu putaran ulang. */
+  /** true when the voting deadline passed with no winner, so a runoff is needed. */
   needsRunoff: boolean;
   myOptionId: string | null;
   totalVotes: number;

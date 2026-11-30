@@ -10,7 +10,7 @@ import { toast } from "../../../lib/store";
 import { useCreateGroup } from "../queries";
 
 const schema = z.object({
-  name: z.string().trim().min(2, "Nama grup minimal 2 karakter").max(100),
+  name: z.string().trim().min(2, "Group name must be at least 2 characters").max(100),
 });
 type Values = z.infer<typeof schema>;
 
@@ -29,8 +29,8 @@ export function CreateGroupDialog({ open, onClose }: { open: boolean; onClose: (
     <Dialog
       open={open}
       onClose={close}
-      title="Buat grup"
-      description="Grup mewadahi anggota dan voting tempat makan."
+      title="New group"
+      description="A group holds members and place votes."
     >
       <form
         className="space-y-3.5"
@@ -40,7 +40,7 @@ export function CreateGroupDialog({ open, onClose }: { open: boolean; onClose: (
             { name: values.name },
             {
               onSuccess: () => {
-                toast("Grup dibuat", { variant: "success" });
+                toast("Group created", { variant: "success" });
                 close();
               },
               onError: (err) => setError(errorMessage(err)),
@@ -48,16 +48,16 @@ export function CreateGroupDialog({ open, onClose }: { open: boolean; onClose: (
           );
         })}
       >
-        <Field label="Nama grup" error={form.formState.errors.name?.message}>
-          <Input autoFocus placeholder="Contoh: Kantor Senja" {...form.register("name")} />
+        <Field label="Group name" error={form.formState.errors.name?.message}>
+          <Input autoFocus placeholder="e.g. Sunset Office" {...form.register("name")} />
         </Field>
         <FormError>{error}</FormError>
         <div className="flex justify-end gap-2 pt-1">
           <Button type="button" variant="outline" onClick={close}>
-            Batal
+            Cancel
           </Button>
           <Button type="submit" loading={mutation.isPending}>
-            Buat grup
+            Create group
           </Button>
         </div>
       </form>

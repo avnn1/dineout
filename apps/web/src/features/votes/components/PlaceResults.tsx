@@ -39,24 +39,24 @@ export function PlaceResults({ vote }: { vote: VoteSummary }) {
           <CardTitle>
             {isOpen
               ? vote.round > 1
-                ? `Putaran ${vote.round}: pilih tempat`
-                : "Pilih tempat"
-              : "Hasil voting tempat"}
+                ? `Round ${vote.round}: pick a place`
+                : "Pick a place"
+              : "Voting results"}
           </CardTitle>
           <p className="mt-0.5 text-[13px] text-muted-foreground">
             {isOpen
               ? vote.round > 1
-                ? "Pilih satu tempat dari pilihan yang tersisa. Pilihan bisa diubah sebelum batas voting."
-                : "Pilih satu tempat. Pilihan bisa diubah sebelum batas voting."
+                ? "Pick one of the remaining places. You can change your pick before the voting deadline."
+                : "Pick one place. You can change your pick before the voting deadline."
               : vote.winnerOptionId
-                ? "Tempat dengan suara terbanyak otomatis menjadi tempat pesanan."
+                ? "The place with the most votes becomes the order place automatically."
                 : vote.totalVotes > 0
-                  ? "Suara seri. Voting ulang hanya untuk tempat yang seri."
-                  : "Belum ada suara. Voting ulang dibuka dengan semua tempat."}
+                  ? "Tied vote. The runoff includes only the tied places."
+                  : "No votes yet. The runoff opens with all places."}
           </p>
         </div>
         <Badge variant="outline">
-          <span className="nums">{vote.totalVotes}</span> suara
+          <span className="nums">{vote.totalVotes}</span> {vote.totalVotes === 1 ? "vote" : "votes"}
         </Badge>
       </CardHeader>
       <CardBody className="space-y-2">
@@ -84,10 +84,10 @@ export function PlaceResults({ vote }: { vote: VoteSummary }) {
                   <span className="truncate text-[13px] font-medium">{option.name}</span>
                   {winner ? (
                     <Badge variant="success">
-                      <Crown className="h-3 w-3" /> Pemenang
+                      <Crown className="h-3 w-3" /> Winner
                     </Badge>
                   ) : eliminated ? (
-                    <Badge variant="outline">Tersingkir</Badge>
+                    <Badge variant="outline">Eliminated</Badge>
                   ) : null}
                 </span>
                 <span className="mt-1 flex items-center gap-2">
@@ -105,7 +105,7 @@ export function PlaceResults({ vote }: { vote: VoteSummary }) {
                     />
                   </span>
                   <span className="nums w-12 text-right text-2xs text-muted-foreground">
-                    {option.voteCount} suara
+                    {option.voteCount} {option.voteCount === 1 ? "vote" : "votes"}
                   </span>
                 </span>
               </span>
@@ -151,8 +151,8 @@ export function PlaceResults({ vote }: { vote: VoteSummary }) {
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
             <p className="text-2xs text-muted-foreground">
               {vote.myOptionId
-                ? "Pilihan Anda tersimpan dan bisa diubah sebelum batas voting."
-                : "Anda belum memilih tempat."}
+                ? "Your pick is saved and can be changed before the voting deadline."
+                : "You haven’t picked a place yet."}
             </p>
             {vote.myOptionId ? (
               <Button
@@ -163,15 +163,15 @@ export function PlaceResults({ vote }: { vote: VoteSummary }) {
                 onClick={clear}
                 disabled={busy}
               >
-                Batalkan pilihan
+                Clear pick
               </Button>
             ) : null}
           </div>
         ) : (
           <p className="pt-1 text-2xs text-muted-foreground">
             {vote.myOptionId
-              ? "Pilihan Anda tersimpan."
-              : "Anda tidak memilih pada voting ini."}
+              ? "Your pick is saved."
+              : "You didn’t vote in this round."}
           </p>
         )}
       </CardBody>

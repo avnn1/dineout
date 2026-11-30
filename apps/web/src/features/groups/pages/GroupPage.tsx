@@ -35,35 +35,35 @@ export function GroupPage() {
         to="/"
         className="inline-flex items-center gap-1.5 text-[13px] text-muted-foreground hover:text-foreground"
       >
-        <ArrowLeft className="h-3.5 w-3.5" /> Semua grup
+        <ArrowLeft className="h-3.5 w-3.5" /> All groups
       </Link>
 
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
             <h1 className="truncate text-xl font-semibold tracking-tight">
-              {group.data?.group.name ?? "Memuat…"}
+              {group.data?.group.name ?? "Loading…"}
             </h1>
             {role ? <RoleBadge role={role} /> : null}
           </div>
           <p className="mt-1 flex items-center gap-3 text-[13px] text-muted-foreground">
             <span className="inline-flex items-center gap-1">
-              <UsersRound className="h-3.5 w-3.5" /> {group.data?.group.memberCount ?? 0} anggota
+              <UsersRound className="h-3.5 w-3.5" /> {group.data?.group.memberCount ?? 0} members
             </span>
-            <span className="nums">{group.data?.group.voteCount ?? 0} voting</span>
+            <span className="nums">{group.data?.group.voteCount ?? 0} votes</span>
           </p>
         </div>
 
         <div className="flex flex-wrap gap-2">
-          {isGroupAdmin ? (
+          {tab === "members" && isGroupAdmin ? (
             <Button variant="outline" size="sm" onClick={() => setBulkOpen(true)}>
-              <UserPlus className="h-3.5 w-3.5" /> Tambah anggota
+              <UserPlus className="h-3.5 w-3.5" /> Add members
             </Button>
           ) : null}
-          {canManageVotes ? (
+          {tab !== "members" && canManageVotes ? (
             <Link to={`/groups/${groupId}/votes/new`}>
               <Button size="sm">
-                <Plus className="h-3.5 w-3.5" /> Buat voting
+                <Plus className="h-3.5 w-3.5" /> New vote
               </Button>
             </Link>
           ) : null}
@@ -71,14 +71,14 @@ export function GroupPage() {
       </div>
 
       {group.isError ? (
-        <FormError>Gagal memuat grup. Pastikan Anda anggota grup ini.</FormError>
+        <FormError>Couldn’t load this group. Make sure you’re a member.</FormError>
       ) : null}
 
       <Tabs
         items={[
-          { value: "active", label: "Voting aktif", count: activeVotes.length },
-          { value: "history", label: "Riwayat", count: historyVotes.length },
-          { value: "members", label: "Anggota", count: group.data?.group.memberCount },
+          { value: "active", label: "Active", count: activeVotes.length },
+          { value: "history", label: "History", count: historyVotes.length },
+          { value: "members", label: "Members", count: group.data?.group.memberCount },
         ]}
         value={tab}
         onChange={(value) => setSearchParams(value === "active" ? {} : { tab: value })}
@@ -86,21 +86,21 @@ export function GroupPage() {
 
       {tab === "active" ? (
         votes.isLoading ? (
-          <LoadingBlock label="Memuat voting" />
+          <LoadingBlock label="Loading votes" />
         ) : activeVotes.length === 0 ? (
           <EmptyState
-            icon={<Badge variant="outline">Kosong</Badge>}
-            title="Belum ada voting aktif"
+            icon={<Badge variant="outline">Empty</Badge>}
+            title="No active votes"
             description={
               canManageVotes
-                ? "Buat voting tempat makan dengan batas waktu voting dan batas isi pesanan."
-                : "Tunggu admin atau mod membuat voting baru."
+                ? "Create a vote with a voting deadline and an order deadline."
+                : "Wait for an admin or mod to start a new vote."
             }
             action={
               canManageVotes ? (
                 <Link to={`/groups/${groupId}/votes/new`}>
                   <Button size="sm">
-                    <Plus className="h-3.5 w-3.5" /> Buat voting
+                    <Plus className="h-3.5 w-3.5" /> New vote
                   </Button>
                 </Link>
               ) : undefined
@@ -117,9 +117,9 @@ export function GroupPage() {
 
       {tab === "history" ? (
         votes.isLoading ? (
-          <LoadingBlock label="Memuat riwayat" />
+          <LoadingBlock label="Loading history" />
         ) : historyVotes.length === 0 ? (
-          <EmptyState title="Belum ada riwayat" description="Voting yang selesai akan tampil di sini." />
+          <EmptyState title="No history yet" description="Finished votes will show up here." />
         ) : (
           <div className="grid gap-3">
             {historyVotes.map((vote) => (

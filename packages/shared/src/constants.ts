@@ -25,14 +25,14 @@ export const ITEM_TYPES = ["food", "drink"] as const;
 export type ItemType = (typeof ITEM_TYPES)[number];
 
 export const ITEM_TYPE_LABEL: Record<ItemType, string> = {
-  food: "Makanan",
-  drink: "Minuman",
+  food: "Food",
+  drink: "Drink",
 };
 
 /**
- * Status dihitung dari waktu server, tidak pernah dari jam perangkat.
- * `pending` berarti batas voting sudah lewat tetapi menu belum diunggah,
- * sehingga form pesanan belum bisa dibuka.
+ * Status is derived from server time, never the device clock.
+ * `pending` means the voting deadline has passed but the menu has not been
+ * uploaded yet, so the order form cannot open.
  */
 export function voteStatusAt(
   now: Date,
@@ -48,17 +48,17 @@ export function voteStatusAt(
 }
 
 export interface VoteTally {
-  /** Suara terbanyak pada putaran ini. */
+  /** Highest vote count in this round. */
   max: number;
-  /** Tempat yang memperoleh suara terbanyak (bisa lebih dari satu bila seri). */
+  /** Places with the highest vote count (more than one on a tie). */
   leaders: string[];
-  /** Jumlah suara per tempat, hanya untuk tempat yang masih aktif. */
+  /** Votes per place, for active places only. */
   counts: Map<string, number>;
 }
 
 /**
- * Hitung suara pada satu putaran. Hanya tempat aktif (belum tersingkir) yang
- * dihitung; suara untuk tempat lain diabaikan.
+ * Count votes for one round. Only active places (not eliminated) are counted;
+ * votes for other places are ignored.
  */
 export function tallyVotes(optionIds: string[], ballotOptionIds: string[]): VoteTally {
   const counts = new Map<string, number>();
@@ -83,14 +83,14 @@ export function tallyVotes(optionIds: string[], ballotOptionIds: string[]): Vote
 }
 
 /**
- * Pemenang voting tempat:
- * - pemenang yang sudah ditetapkan selalu dipakai;
- * - selama voting berjalan belum ada pemenang;
- * - setelah batas voting, suara terbanyak menang otomatis;
- * - bila seri, fungsi mengembalikan null sehingga voting diulang dengan
- *   hanya tempat yang seri.
- * `optionIds` harus berisi tempat yang masih aktif pada putaran berjalan.
- * Voting lama dengan satu tempat otomatis memakai tempat itu.
+ * Place vote winner:
+ * - an already stored winner is always used;
+ * - while voting is running there is no winner;
+ * - after the deadline the most votes win automatically;
+ * - on a tie this returns null so the vote is re-run with only the tied
+ *   places.
+ * `optionIds` must contain the places still active in the current round.
+ * Legacy votes with a single place automatically use that place.
  */
 export function resolveVoteWinner(
   now: Date,
@@ -120,8 +120,8 @@ export interface BillLine {
 }
 
 /**
- * Subsidi bersifat per kategori dan tidak berpindah kategori.
- * Sisa subsidi yang melebihi tagihan kategorinya hangus.
+ * Subsidies are per category and never move between categories.
+ * Leftover subsidy beyond that category's bill is forfeited.
  */
 export function calculateBillLine(
   foodTotal: number,
@@ -148,7 +148,7 @@ export function calculateBillLine(
 }
 
 export function formatRupiah(value: number): string {
-  return "Rp" + new Intl.NumberFormat("id-ID").format(Math.trunc(value || 0));
+  return "Rp" + new Intl.NumberFormat("en-US").format(Math.trunc(value || 0));
 }
 
 export function normalizeItemName(name: string): string {

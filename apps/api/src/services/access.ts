@@ -16,7 +16,7 @@ export async function getGroupMembership(
 
 export async function assertGroupMember(userId: string, groupId: string): Promise<GroupRole> {
   const role = await getGroupMembership(userId, groupId);
-  if (!role) throw forbidden("Anda bukan anggota grup ini");
+  if (!role) throw forbidden("You aren’t a member of this group");
   return role;
 }
 
@@ -26,7 +26,7 @@ export async function assertGroupRole(
   roles: GroupRole[],
 ): Promise<GroupRole> {
   const role = await assertGroupMember(userId, groupId);
-  if (!roles.includes(role)) throw forbidden("Role Anda tidak diizinkan untuk aksi ini");
+  if (!roles.includes(role)) throw forbidden("Your role can’t do this");
   return role;
 }
 
@@ -35,7 +35,7 @@ export async function getVoteAccess(
   voteId: string,
 ): Promise<{ vote: Vote; role: GroupRole }> {
   const vote = await prisma.vote.findUnique({ where: { id: voteId } });
-  if (!vote) throw notFound("Voting tidak ditemukan");
+  if (!vote) throw notFound("Vote not found");
   const role = await assertGroupMember(userId, vote.groupId);
   return { vote, role };
 }
@@ -56,7 +56,7 @@ export type VoteWithOptions = Vote & {
   ballots?: Array<{ optionId: string; userId: string }>;
 };
 
-/** Bentuk data voting yang dikirim ke frontend, termasuk hasil voting tempat. */
+/** The vote shape sent to the frontend, including the place voting results. */
 export function serializeVote(
   vote: VoteWithOptions,
   extras: { userId?: string; orderCount?: number; hasMyOrder?: boolean } = {},

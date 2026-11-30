@@ -27,7 +27,7 @@ const loginLimiter = rateLimit({
   limit: 20,
   standardHeaders: true,
   legacyHeaders: false,
-  message: { error: { code: "RATE_LIMITED", message: "Terlalu banyak percobaan. Coba lagi nanti." } },
+  message: { error: { code: "RATE_LIMITED", message: "Too many attempts. Try again later." } },
 });
 
 export function publicUser(user: {
@@ -77,7 +77,7 @@ router.post("/admin/register", loginLimiter, async (req, res, next) => {
   try {
     const input = registerAdminSchema.parse(req.body);
     const existing = await prisma.user.findUnique({ where: { email: input.email } });
-    if (existing) throw conflict("Email sudah terdaftar");
+    if (existing) throw conflict("Email is already registered");
 
     const user = await prisma.user.create({
       data: {
@@ -101,10 +101,10 @@ router.post("/admin/login", loginLimiter, async (req, res, next) => {
     const input = loginAdminSchema.parse(req.body);
     const user = await prisma.user.findUnique({ where: { email: input.email } });
     if (!user || user.accountType !== "admin") {
-      throw unauthorized("Email atau password salah");
+      throw unauthorized("Incorrect email or password");
     }
     const ok = await bcrypt.compare(input.password, user.passwordHash);
-    if (!ok) throw unauthorized("Email atau password salah");
+    if (!ok) throw unauthorized("Incorrect email or password");
 
     await issueSession(res, user);
     res.json({ user: publicUser(user) });
@@ -121,10 +121,10 @@ router.post("/member/login", loginLimiter, async (req, res, next) => {
       include: { user: true },
     });
     if (!membership || !membership.username) {
-      throw unauthorized("Username atau password salah");
+      throw unauthorized("Incorrect username or password");
     }
     const ok = await bcrypt.compare(input.password, membership.user.passwordHash);
-    if (!ok) throw unauthorized("Username atau password salah");
+    if (!ok) throw unauthorized("Incorrect username or password");
 
     await issueSession(res, membership.user, {
       groupId: membership.groupId,
@@ -139,17 +139,17 @@ router.post("/member/login", loginLimiter, async (req, res, next) => {
 router.post("/refresh", async (req, res, next) => {
   try {
     const token = req.cookies?.[REFRESH_COOKIE];
-    if (!token) throw unauthorized("Sesi tidak ditemukan");
+    if (!token) throw unauthorized("Session not found");
     const claims = verifyRefreshToken(token);
-    if (!claims) throw unauthorized("Sesi tidak valid");
+    if (!claims) throw unauthorized("Invalid session");
 
     const stored = await prisma.refreshToken.findUnique({ where: { id: claims.jti } });
     if (!stored || stored.revokedAt || stored.expiresAt < new Date()) {
-      throw unauthorized("Sesi sudah berakhir");
+      throw unauthorized("Session has ended");
     }
 
     const user = await prisma.user.findUnique({ where: { id: stored.userId } });
-    if (!user) throw unauthorized("Akun tidak ditemukan");
+    if (!user) throw unauthorized("Account not found");
 
     const role = stored.groupId
       ? (await prisma.groupMember.findUnique({
@@ -214,7 +214,7 @@ router.patch("/password", requireAuth, async (req, res, next) => {
     const input = changePasswordSchema.parse(req.body);
     const user = req.currentUser!;
     const ok = await bcrypt.compare(input.currentPassword, user.passwordHash);
-    if (!ok) throw unauthorized("Password saat ini salah");
+    if (!ok) throw unauthorized("Current password is incorrect");
 
     await prisma.user.update({
       where: { id: user.id },

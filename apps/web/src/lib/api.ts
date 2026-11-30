@@ -80,7 +80,7 @@ async function unwrap<T>(response: Response): Promise<T> {
     throw new ApiError(
       response.status,
       error?.code ?? "UNKNOWN",
-      error?.message ?? "Terjadi kesalahan. Coba lagi.",
+      error?.message ?? "Something went wrong. Try again.",
     );
   }
 
@@ -111,5 +111,5 @@ export const api = {
 export function errorMessage(err: unknown): string {
   if (err instanceof ApiError) return err.message;
   if (err instanceof Error) return err.message;
-  return "Terjadi kesalahan. Coba lagi.";
+  return "Something went wrong. Try again.";
 }

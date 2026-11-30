@@ -6,7 +6,7 @@ export function Spinner({ className }: { className?: string }) {
   return <Loader2 className={cn("h-4 w-4 animate-spin text-muted-foreground", className)} />;
 }
 
-export function LoadingBlock({ label = "Memuat data" }: { label?: string }) {
+export function LoadingBlock({ label = "Loading" }: { label?: string }) {
   return (
     <div className="flex items-center justify-center gap-2 py-10 text-sm text-muted-foreground">
       <Spinner /> {label}…
