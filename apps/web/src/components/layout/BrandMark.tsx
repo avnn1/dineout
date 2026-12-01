@@ -1,6 +1,5 @@
 import { cn } from "../../lib/utils";
 
-/** DineOut logo: a fork, spoon, and knife in one mark. */
 export function BrandMark({
   className,
   iconClassName,

@@ -77,8 +77,6 @@ async function serializeBill(bill: BillWithRelations) {
     }
   }
 
-  // Only the subsidy actually used is shown, so the bill columns still add up.
-  // Forfeited subsidy is still explained in the warnings.
   const users = rawUsers.map((user) => ({
     ...user,
     foodSubsidy: Math.min(user.foodSubsidy, user.foodTotal),

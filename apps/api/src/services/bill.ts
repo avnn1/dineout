@@ -100,10 +100,6 @@ export function matchPrice(
   return null;
 }
 
-/**
- * Compute each user’s total from raw orders and the price list.
- * Items without a price count as 0 and are reported as a warning.
- */
 export function computeBill(
   orders: BillOrderInput[],
   prices: PriceEntry[],

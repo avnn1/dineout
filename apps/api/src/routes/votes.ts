@@ -36,8 +36,6 @@ async function loadVoteDetail(voteId: string) {
   });
 }
 
-/* ------------------------------------------------------ list & create votes */
-
 router.get("/groups/:groupId/votes", requireGroupMember(), async (req, res, next) => {
   try {
     const userId = req.currentUser!.id;
@@ -85,7 +83,6 @@ router.post(
           data: {
             id: voteId,
             groupId: req.params.groupId,
-            // The store name is filled in automatically once the vote has a winner.
             storeName: "Place vote",
             mapsUrl: "https://maps.google.com",
             voteDeadline,
@@ -197,8 +194,6 @@ router.patch("/votes/:id", async (req, res, next) => {
   }
 });
 
-/* ------------------------------------------------------------------ ballots */
-
 router.put("/votes/:id/ballot", async (req, res, next) => {
   try {
     const userId = req.currentUser!.id;
@@ -243,8 +238,6 @@ router.delete("/votes/:id/ballot", async (req, res, next) => {
   }
 });
 
-/* ------------------------------------------------------------------- runoff */
-
 router.post("/votes/:id/runoff", async (req, res, next) => {
   try {
     const user = req.currentUser!;
@@ -281,7 +274,6 @@ router.post("/votes/:id/runoff", async (req, res, next) => {
       throw badRequest("The vote already has a winner. Upload the menu instead");
     }
 
-    // With no votes at all, every active place is back in the runoff.
     const keep = new Set(leaders.length > 0 ? leaders : activeIds);
     const round = vote.round + 1;
 
@@ -312,8 +304,6 @@ router.post("/votes/:id/runoff", async (req, res, next) => {
     next(err);
   }
 });
-
-/* ------------------------------------------------------- winning place menu */
 
 router.put("/votes/:id/menu", uploadMenuImage.single("menuImage"), async (req, res, next) => {
   let savedImage: string | null = null;
@@ -394,8 +384,6 @@ router.put("/votes/:id/menu", uploadMenuImage.single("menuImage"), async (req, r
     next(err);
   }
 });
-
-/* -------------------------------------------------------------- order form */
 
 router.get("/votes/:id/orders/me", async (req, res, next) => {
   try {

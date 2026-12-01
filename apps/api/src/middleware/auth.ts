@@ -4,7 +4,6 @@ import { prisma } from "../db/prisma.js";
 import { forbidden, notFound, unauthorized } from "../lib/errors.js";
 import { ACCESS_COOKIE, clearAuthCookies, verifyAccessToken } from "../lib/tokens.js";
 
-/** Verify the access token in the httpOnly cookie. */
 export async function requireAuth(req: Request, res: Response, next: NextFunction) {
   try {
     const token = req.cookies?.[ACCESS_COOKIE];
@@ -39,7 +38,6 @@ export function requireAdminAccount(req: Request, _res: Response, next: NextFunc
   next();
 }
 
-/** Ensure the user is a group member (from req.params[paramName]). */
 export function requireGroupMember(paramName = "groupId") {
   return async (req: Request, _res: Response, next: NextFunction) => {
     try {

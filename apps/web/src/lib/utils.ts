@@ -25,7 +25,6 @@ export function formatDateOnly(iso: string | null | undefined): string {
   return formatInTimeZone(new Date(iso), TIMEZONE, "MMM d, yyyy", { locale: localeEn });
 }
 
-/** For datetime-local inputs, in the Asia/Jakarta zone. */
 export function toJakartaInput(iso: string | null | undefined): string {
   if (!iso) return "";
   return formatInTimeZone(new Date(iso), TIMEZONE, "yyyy-MM-dd'T'HH:mm");
@@ -35,7 +34,6 @@ export function nowJakartaInput(): string {
   return formatInTimeZone(new Date(), TIMEZONE, "yyyy-MM-dd'T'HH:mm");
 }
 
-/** datetime-local value for `date`, rounded to the minute. */
 export function jakartaInputAt(date: Date): string {
   return formatInTimeZone(date, TIMEZONE, "yyyy-MM-dd'T'HH:mm");
 }
@@ -49,7 +47,6 @@ export function defaultOrderDeadline(): string {
 }
 
 export function fromJakartaInput(value: string): string {
-  // datetime-local carries no zone; treat it as Asia/Jakarta time.
   return new Date(`${value}:00+07:00`).toISOString();
 }
 

@@ -34,7 +34,6 @@ export interface VoteOptionSummary {
   mapsUrl: string;
   voteCount: number;
   isWinner: boolean;
-  /** The round this place was eliminated in; null while it is still in the vote. */
   eliminatedRound: number | null;
 }
 
@@ -49,13 +48,10 @@ export interface VoteSummary {
   voteDeadline: string;
   orderDeadline: string | null;
   status: VoteStatus;
-  /** The current voting round; starts at 1 and increases each time a tie is re-run. */
   round: number;
   options: VoteOptionSummary[];
-  /** Places with the most votes in the current round. */
   leaders: string[];
   winnerOptionId: string | null;
-  /** true when the voting deadline passed with no winner, so a runoff is needed. */
   needsRunoff: boolean;
   myOptionId: string | null;
   totalVotes: number;

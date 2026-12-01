@@ -22,7 +22,6 @@ export interface AggregatedItem {
   totalQty: number;
 }
 
-/** Merge raw orders by item name (simple normalization). */
 export function aggregateOrders(
   orders: Array<{ items: Array<{ itemType: ItemType; name: string; qty: number }> }>,
 ): AggregatedItem[] {

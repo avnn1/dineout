@@ -27,8 +27,6 @@ export function BillPage() {
   return null;
 }
 
-/* ------------------------------------------------------------------ builder */
-
 interface PriceRow {
   key: string;
   itemType: ItemType;
@@ -281,8 +279,6 @@ function BillBuilder({ summaryId }: { summaryId: string }) {
     </div>
   );
 }
-
-/* ------------------------------------------------------------------- detail */
 
 function BillDetail({ billId }: { billId: string }) {
   const query = useBill(billId);

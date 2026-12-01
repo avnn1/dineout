@@ -19,7 +19,6 @@ import {
 
 const router = Router();
 
-/** Public: group list for the picker when a member signs in. */
 router.get("/public", async (_req, res, next) => {
   try {
     const groups = await prisma.group.findMany({

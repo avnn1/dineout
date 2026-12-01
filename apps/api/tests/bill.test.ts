@@ -14,7 +14,6 @@ describe("calculateBillLine", () => {
     expect(line.foodPayable).toBe(0);
     expect(line.drinkPayable).toBe(5_000);
     expect(line.payable).toBe(5_000);
-    // sisa subsidi tidak berpindah kategori
     expect(line.payable).not.toBe(0);
   });
 

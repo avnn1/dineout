@@ -24,7 +24,6 @@ export const uploadMenuImage = multer({
   },
 });
 
-/** Compress to WebP (max width 1600 px) and save under a random name. */
 export async function saveMenuImage(buffer: Buffer): Promise<string> {
   let output: Buffer;
   try {

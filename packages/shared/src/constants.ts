@@ -29,11 +29,6 @@ export const ITEM_TYPE_LABEL: Record<ItemType, string> = {
   drink: "Drink",
 };
 
-/**
- * Status is derived from server time, never the device clock.
- * `pending` means the voting deadline has passed but the menu has not been
- * uploaded yet, so the order form cannot open.
- */
 export function voteStatusAt(
   now: Date,
   voteDeadline: Date | string,
@@ -48,18 +43,11 @@ export function voteStatusAt(
 }
 
 export interface VoteTally {
-  /** Highest vote count in this round. */
   max: number;
-  /** Places with the highest vote count (more than one on a tie). */
   leaders: string[];
-  /** Votes per place, for active places only. */
   counts: Map<string, number>;
 }
 
-/**
- * Count votes for one round. Only active places (not eliminated) are counted;
- * votes for other places are ignored.
- */
 export function tallyVotes(optionIds: string[], ballotOptionIds: string[]): VoteTally {
   const counts = new Map<string, number>();
   for (const optionId of ballotOptionIds) {
@@ -82,16 +70,6 @@ export function tallyVotes(optionIds: string[], ballotOptionIds: string[]): Vote
   return { max, leaders, counts };
 }
 
-/**
- * Place vote winner:
- * - an already stored winner is always used;
- * - while voting is running there is no winner;
- * - after the deadline the most votes win automatically;
- * - on a tie this returns null so the vote is re-run with only the tied
- *   places.
- * `optionIds` must contain the places still active in the current round.
- * Legacy votes with a single place automatically use that place.
- */
 export function resolveVoteWinner(
   now: Date,
   voteDeadline: Date | string,
@@ -119,10 +97,6 @@ export interface BillLine {
   payable: number;
 }
 
-/**
- * Subsidies are per category and never move between categories.
- * Leftover subsidy beyond that category's bill is forfeited.
- */
 export function calculateBillLine(
   foodTotal: number,
   drinkTotal: number,

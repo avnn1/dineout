@@ -56,7 +56,6 @@ export type VoteWithOptions = Vote & {
   ballots?: Array<{ optionId: string; userId: string }>;
 };
 
-/** The vote shape sent to the frontend, including the place voting results. */
 export function serializeVote(
   vote: VoteWithOptions,
   extras: { userId?: string; orderCount?: number; hasMyOrder?: boolean } = {},
