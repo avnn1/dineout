@@ -1,14 +1,14 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { loginAdminSchema, loginMemberSchema, type LoginAdminInput, type LoginMemberInput } from "@dineout/shared";
 import { api, errorMessage } from "../../../lib/api";
 import { useAuth } from "../use-auth";
 import { BrandMark } from "../../../components/layout/BrandMark";
 import { Button } from "../../../components/ui/button";
-import { Field, FormError, Input, Select } from "../../../components/ui/form";
+import { Field, FormError, Input } from "../../../components/ui/form";
 import { cn } from "../../../lib/utils";
 
 type Mode = "admin" | "member";
@@ -20,26 +20,14 @@ export function LoginPage() {
   const [mode, setMode] = useState<Mode>("admin");
   const [error, setError] = useState<string | null>(null);
 
-  const groups = useQuery({
-    queryKey: ["groups", "public"],
-    queryFn: () => api.get<{ groups: Array<{ id: string; name: string }> }>("/groups/public"),
-    staleTime: 60_000,
-  });
-
   const adminForm = useForm<LoginAdminInput>({
     resolver: zodResolver(loginAdminSchema),
     defaultValues: { email: "", password: "" },
   });
   const memberForm = useForm<LoginMemberInput>({
     resolver: zodResolver(loginMemberSchema),
-    defaultValues: { groupId: "", username: "", password: "" },
+    defaultValues: { username: "", password: "" },
   });
-
-  useEffect(() => {
-    if (!memberForm.getValues("groupId") && groups.data?.groups[0]) {
-      memberForm.setValue("groupId", groups.data.groups[0].id);
-    }
-  }, [groups.data, memberForm]);
 
   const loginMutation = useMutation({
     mutationFn: (payload: { mode: Mode; data: LoginAdminInput | LoginMemberInput }) =>
@@ -130,17 +118,6 @@ export function LoginPage() {
                 loginMutation.mutate({ mode: "member", data });
               })}
             >
-              <Field label="Group" error={memberForm.formState.errors.groupId?.message}>
-                <Select {...memberForm.register("groupId")} disabled={groups.isLoading}>
-                  {groups.isLoading ? <option>Loading groups…</option> : null}
-                  {groups.data?.groups.length === 0 ? <option>No groups yet</option> : null}
-                  {groups.data?.groups.map((group) => (
-                    <option key={group.id} value={group.id}>
-                      {group.name}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
               <Field label="Username" error={memberForm.formState.errors.username?.message}>
                 <Input autoComplete="username" placeholder="username" {...memberForm.register("username")} />
               </Field>
@@ -169,7 +146,7 @@ export function LoginPage() {
               </Link>
             </>
           ) : (
-            "Member accounts are created by a group admin."
+            "Member accounts are created by an admin."
           )}
         </p>
       </div>

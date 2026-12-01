@@ -2,6 +2,7 @@ import { Router } from "express";
 import {
   castBallotSchema,
   createVoteSchema,
+  extendOrderDeadlineSchema,
   resolveVoteWinner,
   startRunoffSchema,
   submitOrderSchema,
@@ -381,6 +382,44 @@ router.put("/votes/:id/menu", uploadMenuImage.single("menuImage"), async (req, r
     res.json({ vote: serializeVote(updated, { userId: user.id }) });
   } catch (err) {
     if (savedImage) await deleteMenuImage(savedImage);
+    next(err);
+  }
+});
+
+router.patch("/votes/:id/order-deadline", async (req, res, next) => {
+  try {
+    const user = req.currentUser!;
+    const { vote, role } = await getVoteAccess(user.id, req.params.id);
+    if (role !== "admin") {
+      throw forbidden("Only admins can extend the order deadline");
+    }
+
+    const menuUploaded = Boolean(vote.menuText || vote.menuImagePath);
+    if (!menuUploaded || !vote.orderDeadline) {
+      throw badRequest("Upload the menu before extending the order deadline");
+    }
+
+    const input = extendOrderDeadlineSchema.parse(req.body);
+    const now = new Date();
+    const orderDeadline = parseDeadline(input.orderDeadline, "order deadline");
+    if (orderDeadline <= now) {
+      throw badRequest("The new order deadline must be in the future");
+    }
+    if (orderDeadline <= vote.orderDeadline) {
+      throw badRequest("The new order deadline must be later than the current deadline");
+    }
+
+    const updated = await prisma.vote.update({
+      where: { id: vote.id },
+      data: { orderDeadline, updatedBy: user.id },
+      include: {
+        options: true,
+        ballots: { select: { optionId: true, userId: true } },
+      },
+    });
+
+    res.json({ vote: serializeVote(updated, { userId: user.id }) });
+  } catch (err) {
     next(err);
   }
 });

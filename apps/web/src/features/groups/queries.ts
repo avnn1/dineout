@@ -85,3 +85,20 @@ export function useResetMemberPassword(groupId: string) {
       api.post(`/groups/${groupId}/members/${userId}/password`, { newPassword }),
   });
 }
+
+export function useRemoveMember(groupId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ userId, scope }: { userId: string; scope: "group" | "all" }) =>
+      api.del(`/groups/${groupId}/members/${userId}?scope=${scope}`),
+    onSuccess: (_data, vars) => {
+      if (vars.scope === "all") {
+        queryClient.invalidateQueries({ queryKey: ["group"] });
+      } else {
+        queryClient.invalidateQueries({ queryKey: ["group", groupId, "members"] });
+        queryClient.invalidateQueries({ queryKey: ["group", groupId] });
+      }
+      queryClient.invalidateQueries({ queryKey: ["groups"] });
+    },
+  });
+}

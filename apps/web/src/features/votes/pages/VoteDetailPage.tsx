@@ -1,8 +1,10 @@
+import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import {
   ArrowLeft,
   ArrowRight,
   CalendarClock,
+  Clock,
   ExternalLink,
   MapPin,
   Pencil,
@@ -18,6 +20,7 @@ import { LoadingBlock } from "../../../components/ui/feedback";
 import { FormError } from "../../../components/ui/form";
 import { formatDate, hostOf } from "../../../lib/utils";
 import { Countdown } from "../components/Countdown";
+import { ExtendOrderDialog } from "../components/ExtendOrderDialog";
 import { OrderForm } from "../components/OrderForm";
 import { OrdersPanel } from "../components/OrdersPanel";
 import { PlaceResults } from "../components/PlaceResults";
@@ -30,6 +33,7 @@ export function VoteDetailPage() {
   const queryClient = useQueryClient();
   const voteQuery = useVote(voteId);
   const myOrder = useMyOrder(voteId);
+  const [extendOpen, setExtendOpen] = useState(false);
 
   if (!voteId) return null;
   if (voteQuery.isLoading) return <LoadingBlock label="Loading vote" />;
@@ -106,15 +110,28 @@ export function VoteDetailPage() {
       <div className="grid gap-3 sm:grid-cols-2">
         <Card>
           <CardBody className="space-y-2 p-4">
-            <p className="text-2xs uppercase tracking-wide text-muted-foreground">
-              {isOpen
-                ? vote.round > 1
-                  ? `Time left in round ${vote.round}`
-                  : "Time left to vote"
-                : isOrdering
-                  ? "Time left to order"
-                  : "Status"}
-            </p>
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-2xs uppercase tracking-wide text-muted-foreground">
+                {isOpen
+                  ? vote.round > 1
+                    ? `Time left in round ${vote.round}`
+                    : "Time left to vote"
+                  : isOrdering
+                    ? "Time left to order"
+                    : "Status"}
+              </p>
+              {isAdmin && showOrderPhase && vote.orderDeadline ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-7 px-2.5 text-2xs"
+                  onClick={() => setExtendOpen(true)}
+                >
+                  <Clock className="h-3 w-3" /> Extend order time
+                </Button>
+              ) : null}
+            </div>
             {isClosed || isPending ? (
               <p className="text-lg font-semibold">
                 {isPending
@@ -328,6 +345,8 @@ export function VoteDetailPage() {
                     </p>
                   </div>
                 )
+              ) : myOrder.isLoading ? (
+                <LoadingBlock label="Loading your order" />
               ) : (
                 <OrderForm
                   voteId={vote.id}
@@ -346,6 +365,15 @@ export function VoteDetailPage() {
 
       {canManage && showOrderPhase ? (
         <OrdersPanel voteId={vote.id} canRecap={isAdmin || canManage} />
+      ) : null}
+
+      {isAdmin && showOrderPhase && vote.orderDeadline ? (
+        <ExtendOrderDialog
+          open={extendOpen}
+          onClose={() => setExtendOpen(false)}
+          voteId={vote.id}
+          currentDeadline={vote.orderDeadline}
+        />
       ) : null}
     </div>
   );

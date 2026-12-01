@@ -1,12 +1,12 @@
-import { useState } from "react";
-import { Check, Crown } from "lucide-react";
+import { useState, type KeyboardEvent } from "react";
+import { Check, Crown, ExternalLink, MapPin } from "lucide-react";
 import type { VoteSummary } from "@dineout/shared";
 import { Badge } from "../../../components/ui/badge";
 import { Button } from "../../../components/ui/button";
 import { Card, CardBody, CardHeader, CardTitle } from "../../../components/ui/card";
 import { FormError } from "../../../components/ui/form";
 import { errorMessage } from "../../../lib/api";
-import { cn } from "../../../lib/utils";
+import { cn, hostOf } from "../../../lib/utils";
 import { useCastBallot, useRemoveBallot } from "../queries";
 
 export function PlaceResults({ vote }: { vote: VoteSummary }) {
@@ -60,90 +60,110 @@ export function PlaceResults({ vote }: { vote: VoteSummary }) {
         </Badge>
       </CardHeader>
       <CardBody className="space-y-2">
-        {vote.options.map((option) => {
-          const selected = vote.myOptionId === option.id;
-          const winner = resultsReady && option.isWinner;
-          const eliminated = option.eliminatedRound !== null;
-          const canPick = isOpen && !eliminated;
-          const share = Math.round((option.voteCount / maxVotes) * 100);
+        <div role={isOpen ? "radiogroup" : undefined} aria-label={isOpen ? "Places" : undefined} className="space-y-2">
+          {vote.options.map((option) => {
+            const selected = vote.myOptionId === option.id;
+            const winner = resultsReady && option.isWinner;
+            const eliminated = option.eliminatedRound !== null;
+            const canPick = isOpen && !eliminated;
+            const share = Math.round((option.voteCount / maxVotes) * 100);
 
-          const content = (
-            <>
-              <span
+            const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+              if (!canPick || busy) return;
+              if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                choose(option.id);
+              }
+            };
+
+            return (
+              <div
+                key={option.id}
+                role={canPick ? "radio" : undefined}
+                aria-checked={canPick ? selected : undefined}
+                aria-disabled={canPick ? busy : undefined}
+                tabIndex={canPick && !busy ? 0 : undefined}
+                onClick={canPick ? () => choose(option.id) : undefined}
+                onKeyDown={canPick ? handleKeyDown : undefined}
                 className={cn(
-                  "flex h-5 w-5 shrink-0 items-center justify-center rounded-full border",
-                  selected
-                    ? "border-primary bg-primary text-primary-foreground"
-                    : "border-input bg-card text-transparent",
+                  "flex w-full items-center gap-3 rounded-md border px-3 py-2.5 text-left transition-colors",
+                  canPick
+                    ? cn(
+                        "cursor-pointer",
+                        busy ? "pointer-events-none opacity-70" : "",
+                        selected
+                          ? "border-primary bg-primary-soft/60"
+                          : "border-border bg-card hover:border-foreground/25",
+                      )
+                    : cn(
+                        winner
+                          ? "border-success/40 bg-success/5"
+                          : eliminated
+                            ? "border-border bg-muted/30 opacity-70"
+                            : "border-border bg-card",
+                        selected ? "ring-1 ring-primary/30" : "",
+                      ),
                 )}
               >
-                <Check className="h-3 w-3" />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="flex flex-wrap items-center gap-1.5">
-                  <span className="truncate text-[13px] font-medium">{option.name}</span>
-                  {winner ? (
-                    <Badge variant="success">
-                      <Crown className="h-3 w-3" /> Winner
-                    </Badge>
-                  ) : eliminated ? (
-                    <Badge variant="outline">Eliminated</Badge>
+                <span
+                  className={cn(
+                    "flex h-5 w-5 shrink-0 items-center justify-center rounded-full border",
+                    selected
+                      ? "border-primary bg-primary text-primary-foreground"
+                      : "border-input bg-card text-transparent",
+                  )}
+                >
+                  <Check className="h-3 w-3" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="truncate text-[13px] font-medium">{option.name}</span>
+                    {winner ? (
+                      <Badge variant="success">
+                        <Crown className="h-3 w-3" /> Winner
+                      </Badge>
+                    ) : eliminated ? (
+                      <Badge variant="outline">Eliminated</Badge>
+                    ) : null}
+                  </div>
+                  {option.mapsUrl ? (
+                    <a
+                      href={option.mapsUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      title={option.mapsUrl}
+                      onClick={(event) => event.stopPropagation()}
+                      onKeyDown={(event) => event.stopPropagation()}
+                      className="mt-0.5 inline-flex max-w-full items-center gap-1 text-2xs text-primary hover:underline"
+                    >
+                      <MapPin className="h-3 w-3 shrink-0" />
+                      <span className="truncate">{hostOf(option.mapsUrl)}</span>
+                      <ExternalLink className="h-2.5 w-2.5 shrink-0" />
+                    </a>
                   ) : null}
-                </span>
-                <span className="mt-1 flex items-center gap-2">
-                  <span className="h-1 flex-1 overflow-hidden rounded-full bg-muted">
-                    <span
-                      className={cn(
-                        "block h-full rounded-full",
-                        winner
-                          ? "bg-success"
-                          : eliminated
-                            ? "bg-muted-foreground/30"
-                            : "bg-primary/70",
-                      )}
-                      style={{ width: `${share}%` }}
-                    />
-                  </span>
-                  <span className="nums w-12 text-right text-2xs text-muted-foreground">
-                    {option.voteCount} {option.voteCount === 1 ? "vote" : "votes"}
-                  </span>
-                </span>
-              </span>
-            </>
-          );
-
-          return canPick ? (
-            <button
-              key={option.id}
-              type="button"
-              onClick={() => choose(option.id)}
-              disabled={busy}
-              className={cn(
-                "flex w-full items-center gap-3 rounded-md border px-3 py-2.5 text-left transition-colors disabled:opacity-70",
-                selected
-                  ? "border-primary bg-primary-soft/60"
-                  : "border-border bg-card hover:border-foreground/25",
-              )}
-            >
-              {content}
-            </button>
-          ) : (
-            <div
-              key={option.id}
-              className={cn(
-                "flex w-full items-center gap-3 rounded-md border px-3 py-2.5",
-                winner
-                  ? "border-success/40 bg-success/5"
-                  : eliminated
-                    ? "border-border bg-muted/30 opacity-70"
-                    : "border-border bg-card",
-                selected ? "ring-1 ring-primary/30" : "",
-              )}
-            >
-              {content}
-            </div>
-          );
-        })}
+                  <div className="mt-1 flex items-center gap-2">
+                    <div className="h-1 flex-1 overflow-hidden rounded-full bg-muted">
+                      <div
+                        className={cn(
+                          "h-full rounded-full",
+                          winner
+                            ? "bg-success"
+                            : eliminated
+                              ? "bg-muted-foreground/30"
+                              : "bg-primary/70",
+                        )}
+                        style={{ width: `${share}%` }}
+                      />
+                    </div>
+                    <span className="nums w-12 text-right text-2xs text-muted-foreground">
+                      {option.voteCount} {option.voteCount === 1 ? "vote" : "votes"}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
 
         <FormError>{error}</FormError>
 

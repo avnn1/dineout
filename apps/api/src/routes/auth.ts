@@ -116,21 +116,32 @@ router.post("/admin/login", loginLimiter, async (req, res, next) => {
 router.post("/member/login", loginLimiter, async (req, res, next) => {
   try {
     const input = loginMemberSchema.parse(req.body);
-    const membership = await prisma.groupMember.findUnique({
-      where: { groupId_username: { groupId: input.groupId, username: input.username } },
+    const memberships = await prisma.groupMember.findMany({
+      where: { username: input.username },
       include: { user: true },
+      orderBy: { joinedAt: "desc" },
     });
-    if (!membership || !membership.username) {
+
+    const seenUsers = new Set<string>();
+    let matched: (typeof memberships)[number] | null = null;
+    for (const membership of memberships) {
+      if (seenUsers.has(membership.userId)) continue;
+      seenUsers.add(membership.userId);
+      if (await bcrypt.compare(input.password, membership.user.passwordHash)) {
+        matched = membership;
+        break;
+      }
+    }
+
+    if (!matched) {
       throw unauthorized("Incorrect username or password");
     }
-    const ok = await bcrypt.compare(input.password, membership.user.passwordHash);
-    if (!ok) throw unauthorized("Incorrect username or password");
 
-    await issueSession(res, membership.user, {
-      groupId: membership.groupId,
-      role: membership.role,
+    await issueSession(res, matched.user, {
+      groupId: matched.groupId,
+      role: matched.role,
     });
-    res.json({ user: publicUser(membership.user) });
+    res.json({ user: publicUser(matched.user) });
   } catch (err) {
     next(err);
   }

@@ -1,11 +1,11 @@
 import { useState } from "react";
-import { KeyRound, Shield, ShieldOff } from "lucide-react";
+import { KeyRound, Shield, ShieldOff, Trash2 } from "lucide-react";
 import type { MemberRow } from "@dineout/shared";
 import { Button } from "../../../components/ui/button";
 import { Badge, RoleBadge } from "../../../components/ui/badge";
 import { Dialog } from "../../../components/ui/dialog";
 import { Field, FormError, Input } from "../../../components/ui/form";
-import { useMembers, useResetMemberPassword, useSetMemberRole } from "../queries";
+import { useMembers, useRemoveMember, useResetMemberPassword, useSetMemberRole } from "../queries";
 import { errorMessage } from "../../../lib/api";
 import { toast } from "../../../lib/store";
 import { initials } from "../../../lib/utils";
@@ -15,9 +15,13 @@ export function MembersTab({ groupId, canManage }: { groupId: string; canManage:
   const members = useMembers(groupId);
   const roleMutation = useSetMemberRole(groupId);
   const passwordMutation = useResetMemberPassword(groupId);
+  const removeMutation = useRemoveMember(groupId);
   const [resetTarget, setResetTarget] = useState<MemberRow | null>(null);
+  const [removeTarget, setRemoveTarget] = useState<MemberRow | null>(null);
+  const [removeAll, setRemoveAll] = useState(true);
   const [newPassword, setNewPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [removeError, setRemoveError] = useState<string | null>(null);
 
   if (members.isLoading) return <LoadingBlock label="Loading members" />;
 
@@ -82,6 +86,20 @@ export function MembersTab({ groupId, canManage }: { groupId: string; canManage:
               >
                 <KeyRound className="h-4 w-4" />
               </Button>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="text-muted-foreground hover:text-destructive"
+                aria-label="Remove member"
+                title="Remove member"
+                onClick={() => {
+                  setRemoveTarget(member);
+                  setRemoveAll(true);
+                  setRemoveError(null);
+                }}
+              >
+                <Trash2 className="h-4 w-4" />
+              </Button>
             </div>
           ) : null}
         </div>
@@ -130,6 +148,63 @@ export function MembersTab({ groupId, canManage }: { groupId: string; canManage:
             </Button>
             <Button type="submit" loading={passwordMutation.isPending} disabled={newPassword.length < 8}>
               Save
+            </Button>
+          </div>
+        </form>
+      </Dialog>
+
+      <Dialog
+        open={Boolean(removeTarget)}
+        onClose={() => setRemoveTarget(null)}
+        title="Remove member"
+        description={
+          removeTarget
+            ? `Remove ${removeTarget.displayName}${removeTarget.username ? ` (@${removeTarget.username})` : ""}?`
+            : undefined
+        }
+      >
+        <form
+          className="space-y-3.5"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!removeTarget) return;
+            setRemoveError(null);
+            removeMutation.mutate(
+              { userId: removeTarget.userId, scope: removeAll ? "all" : "group" },
+              {
+                onSuccess: () => {
+                  toast(
+                    removeAll ? "Member removed from all dineouts" : "Member removed from this dineout",
+                    { variant: "success" },
+                  );
+                  setRemoveTarget(null);
+                },
+                onError: (err) => setRemoveError(errorMessage(err)),
+              },
+            );
+          }}
+        >
+          <label className="flex cursor-pointer items-start gap-2.5 rounded-md border border-border bg-muted/30 px-3 py-2.5 text-[13px]">
+            <input
+              type="checkbox"
+              className="mt-0.5 h-4 w-4 accent-primary"
+              checked={removeAll}
+              onChange={(event) => setRemoveAll(event.target.checked)}
+            />
+            <span>
+              <span className="font-medium text-foreground">Remove from all my dineouts</span>
+              <span className="mt-0.5 block text-2xs text-muted-foreground">
+                Keeps them out of future dineouts too. Uncheck to remove only from this dineout.
+              </span>
+            </span>
+          </label>
+          <FormError>{removeError}</FormError>
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="outline" onClick={() => setRemoveTarget(null)}>
+              Cancel
+            </Button>
+            <Button type="submit" variant="danger" loading={removeMutation.isPending}>
+              Remove
             </Button>
           </div>
         </form>

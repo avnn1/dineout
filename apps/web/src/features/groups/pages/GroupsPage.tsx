@@ -21,38 +21,38 @@ export function GroupsPage() {
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h1 className="truncate text-xl font-semibold tracking-tight">
-            {firstName ? `Hi, ${firstName}` : "Your groups"}
+            {firstName ? `Hi, ${firstName}` : "Your dineouts"}
           </h1>
           <p className="mt-1 text-[13px] text-muted-foreground">
-            Pick a group to see votes and orders.
+            Pick a dineout to see votes and orders.
           </p>
         </div>
         {isAdmin ? (
           <Button size="sm" onClick={() => setCreateOpen(true)}>
-            <Plus className="h-3.5 w-3.5" /> New group
+            <Plus className="h-3.5 w-3.5" /> New dineout
           </Button>
         ) : null}
       </div>
 
-      {groups.isLoading ? <LoadingBlock label="Loading groups" /> : null}
+      {groups.isLoading ? <LoadingBlock label="Loading dineouts" /> : null}
 
       {groups.isError ? (
-        <FormError>Couldn’t load groups. Reload the page.</FormError>
+        <FormError>Couldn’t load dineouts. Reload the page.</FormError>
       ) : null}
 
       {groups.data && groups.data.groups.length === 0 ? (
         <EmptyState
           icon={<UsersRound className="h-6 w-6" />}
-          title="No groups yet"
+          title="No dineouts yet"
           description={
             isAdmin
-              ? "Create your first group, then add member accounts."
-              : "You aren’t in a group yet. Ask your group admin."
+              ? "Create your first dineout, then add member accounts once — they’ll carry over to new dineouts."
+              : "You aren’t in a dineout yet. Ask your admin."
           }
           action={
             isAdmin ? (
               <Button size="sm" onClick={() => setCreateOpen(true)}>
-                <Plus className="h-3.5 w-3.5" /> New group
+                <Plus className="h-3.5 w-3.5" /> New dineout
               </Button>
             ) : undefined
           }

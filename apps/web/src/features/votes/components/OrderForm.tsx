@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { Minus, Plus, Save, Trash2 } from "lucide-react";
-import type { ItemType, MyOrderResponse } from "@dineout/shared";
+import { Lock, Minus, Pencil, Plus, Save, Trash2 } from "lucide-react";
+import { ITEM_TYPE_LABEL, type ItemType, type MyOrderResponse } from "@dineout/shared";
 import { Button } from "../../../components/ui/button";
 import { Input } from "../../../components/ui/form";
 import { Badge } from "../../../components/ui/badge";
@@ -25,6 +25,18 @@ const newRow = (itemType: ItemType): Row => ({
   note: "",
 });
 
+function rowsFromOrder(myOrder: MyOrderResponse | undefined, itemType: ItemType): Row[] {
+  const items = (myOrder?.order?.items ?? []).filter((item) => item.itemType === itemType);
+  if (items.length === 0) return [newRow(itemType)];
+  return items.map((item) => ({
+    key: item.id,
+    itemType,
+    name: item.name,
+    qty: item.qty,
+    note: item.note ?? "",
+  }));
+}
+
 export function OrderForm({
   voteId,
   myOrder,
@@ -38,36 +50,16 @@ export function OrderForm({
 }) {
   const [food, setFood] = useState<Row[]>([newRow("food")]);
   const [drink, setDrink] = useState<Row[]>([newRow("drink")]);
+  const [isEditing, setIsEditing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const mutation = useSubmitOrder(voteId);
 
+  const savedOrder = myOrder?.order ?? null;
+
   useEffect(() => {
     if (!myOrder) return;
-    const items = myOrder.order?.items ?? [];
-    const foods = items.filter((i) => i.itemType === "food");
-    const drinks = items.filter((i) => i.itemType === "drink");
-    setFood(
-      foods.length
-        ? foods.map((i) => ({
-            key: i.id,
-            itemType: "food" as const,
-            name: i.name,
-            qty: i.qty,
-            note: i.note ?? "",
-          }))
-        : [newRow("food")],
-    );
-    setDrink(
-      drinks.length
-        ? drinks.map((i) => ({
-            key: i.id,
-            itemType: "drink" as const,
-            name: i.name,
-            qty: i.qty,
-            note: i.note ?? "",
-          }))
-        : [newRow("drink")],
-    );
+    setFood(rowsFromOrder(myOrder, "food"));
+    setDrink(rowsFromOrder(myOrder, "drink"));
   }, [myOrder]);
 
   const filled = useMemo(
@@ -97,6 +89,13 @@ export function OrderForm({
     });
   };
 
+  const cancelEdit = () => {
+    setFood(rowsFromOrder(myOrder, "food"));
+    setDrink(rowsFromOrder(myOrder, "drink"));
+    setError(null);
+    setIsEditing(false);
+  };
+
   const submit = () => {
     setError(null);
     if (filled.length === 0) {
@@ -112,8 +111,9 @@ export function OrderForm({
       })),
       {
         onSuccess: () => {
+          setIsEditing(false);
           toast("Order saved", {
-            description: "You can still change it until the order deadline.",
+            description: "Your order is locked. Click Edit order if you want to change it.",
             variant: "success",
           });
           onSaved?.();
@@ -122,6 +122,58 @@ export function OrderForm({
       },
     );
   };
+
+  if (savedOrder && !isEditing) {
+    return (
+      <div className="space-y-4">
+        <div className="rounded-md border border-border bg-muted/20">
+          <div className="flex items-center justify-between border-b border-border px-3 py-2">
+            <span className="text-[13px] font-semibold">Your order</span>
+            <Badge variant="success">
+              <Lock className="h-3 w-3" /> Locked
+            </Badge>
+          </div>
+          <div className="divide-y divide-border">
+            {(["food", "drink"] as const).map((type) => {
+              const items = savedOrder.items.filter((item) => item.itemType === type);
+              if (items.length === 0) return null;
+              return (
+                <div key={type} className="px-3 py-2.5">
+                  <p className="text-2xs uppercase tracking-wide text-muted-foreground">
+                    {ITEM_TYPE_LABEL[type]}
+                  </p>
+                  <ul className="mt-1 space-y-1 text-[13px]">
+                    {items.map((item) => (
+                      <li key={item.id}>
+                        <span className="nums font-medium">{item.qty}×</span> {item.name}
+                        {item.note ? (
+                          <span className="text-muted-foreground"> — {item.note}</span>
+                        ) : null}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3">
+          <div className="text-2xs text-muted-foreground">
+            Last updated {formatDate(savedOrder.updatedAt)} ·{" "}
+            <span className="nums">
+              {savedOrder.items.length} {savedOrder.items.length === 1 ? "item" : "items"}
+            </span>
+          </div>
+          {!disabled ? (
+            <Button type="button" variant="outline" onClick={() => setIsEditing(true)}>
+              <Pencil className="h-4 w-4" /> Edit order
+            </Button>
+          ) : null}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-4">
@@ -148,18 +200,25 @@ export function OrderForm({
 
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3">
         <div className="text-2xs text-muted-foreground">
-          {myOrder?.order ? (
+          {savedOrder ? (
             <>
-              Last updated {formatDate(myOrder.order.updatedAt)} ·{" "}
+              Last updated {formatDate(savedOrder.updatedAt)} ·{" "}
               <span className="nums">{filled.length} {filled.length === 1 ? "item" : "items"}</span>
             </>
           ) : (
             <span className="nums">{filled.length} {filled.length === 1 ? "item" : "items"} ready to save</span>
           )}
         </div>
-        <Button onClick={submit} loading={mutation.isPending} disabled={disabled}>
-          <Save className="h-4 w-4" /> {myOrder?.order ? "Update order" : "Save order"}
-        </Button>
+        <div className="flex items-center gap-2">
+          {savedOrder ? (
+            <Button type="button" variant="outline" onClick={cancelEdit} disabled={mutation.isPending}>
+              Cancel
+            </Button>
+          ) : null}
+          <Button onClick={submit} loading={mutation.isPending} disabled={disabled}>
+            <Save className="h-4 w-4" /> {savedOrder ? "Update order" : "Save order"}
+          </Button>
+        </div>
       </div>
     </div>
   );

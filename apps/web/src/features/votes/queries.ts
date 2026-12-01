@@ -133,6 +133,22 @@ export function useStartRunoff(voteId: string) {
   });
 }
 
+export function useExtendOrderDeadline(voteId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: { orderDeadline: string }) =>
+      api.patch<{ vote: VoteSummary }>(`/votes/${voteId}/order-deadline`, payload),
+    onSuccess: (data) => {
+      queryClient.setQueryData(["vote", voteId], (prev: { vote: VoteSummary; role: Role } | undefined) =>
+        prev ? { ...prev, vote: data.vote } : prev,
+      );
+      queryClient.invalidateQueries({ queryKey: ["group", data.vote.groupId, "votes"] });
+      queryClient.invalidateQueries({ queryKey: ["vote", voteId] });
+      queryClient.invalidateQueries({ queryKey: ["groups"] });
+    },
+  });
+}
+
 export function useMyOrder(voteId: string | undefined) {
   return useQuery({
     queryKey: ["vote", voteId, "my-order"],

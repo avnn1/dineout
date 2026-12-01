@@ -35,7 +35,7 @@ export function GroupPage() {
         to="/"
         className="inline-flex items-center gap-1.5 text-[13px] text-muted-foreground hover:text-foreground"
       >
-        <ArrowLeft className="h-3.5 w-3.5" /> All groups
+        <ArrowLeft className="h-3.5 w-3.5" /> All dineouts
       </Link>
 
       <div className="flex flex-wrap items-start justify-between gap-3">

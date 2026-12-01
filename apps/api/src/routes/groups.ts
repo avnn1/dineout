@@ -80,10 +80,46 @@ router.get("/", async (req, res, next) => {
   }
 });
 
+function pickInheritedMembers(
+  rows: Array<{ userId: string; role: "admin" | "mod" | "member"; username: string | null }>,
+  adminId: string,
+) {
+  const seenUsers = new Set<string>([adminId]);
+  const seenUsernames = new Set<string>();
+  const result: Array<{ userId: string; role: "mod" | "member"; username: string | null }> = [];
+
+  for (const row of rows) {
+    if (seenUsers.has(row.userId)) continue;
+    const usernameKey = row.username?.toLowerCase();
+    if (usernameKey && seenUsernames.has(usernameKey)) continue;
+
+    seenUsers.add(row.userId);
+    if (usernameKey) seenUsernames.add(usernameKey);
+    result.push({
+      userId: row.userId,
+      role: row.role === "mod" ? "mod" : "member",
+      username: row.username,
+    });
+  }
+
+  return result;
+}
+
 router.post("/", requireAdminAccount, async (req, res, next) => {
   try {
     const input = createGroupSchema.parse(req.body);
     const admin = req.currentUser!;
+
+    const existingMembers = await prisma.groupMember.findMany({
+      where: {
+        group: { adminId: admin.id },
+        userId: { not: admin.id },
+      },
+      select: { userId: true, role: true, username: true },
+      orderBy: { joinedAt: "desc" },
+    });
+
+    const inherited = pickInheritedMembers(existingMembers, admin.id);
 
     const group = await prisma.group.create({
       data: {
@@ -91,7 +127,7 @@ router.post("/", requireAdminAccount, async (req, res, next) => {
         name: input.name,
         adminId: admin.id,
         members: {
-          create: { userId: admin.id, role: "admin" },
+          create: [{ userId: admin.id, role: "admin" }, ...inherited],
         },
       },
     });
@@ -103,7 +139,7 @@ router.post("/", requireAdminAccount, async (req, res, next) => {
         adminId: group.adminId,
         createdAt: group.createdAt.toISOString(),
         role: "admin",
-        memberCount: 1,
+        memberCount: 1 + inherited.length,
         activeVoteCount: 0,
       },
     });
@@ -276,6 +312,57 @@ router.post(
         where: { userId, revokedAt: null },
         data: { revokedAt: new Date() },
       });
+      res.status(204).end();
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+router.delete(
+  "/:groupId/members/:userId",
+  requireGroupMember(),
+  requireGroupRole("admin"),
+  async (req, res, next) => {
+    try {
+      const userId = uuidSchema.parse(req.params.userId);
+      const groupId = req.params.groupId;
+      const scopeAll = req.query.scope === "all";
+
+      const member = await prisma.groupMember.findUnique({
+        where: { groupId_userId: { groupId, userId } },
+      });
+      if (!member) throw notFound("Member not found");
+      if (member.role === "admin") throw badRequest("The admin can’t be removed");
+
+      await prisma.$transaction(async (tx) => {
+        await tx.voteBallot.deleteMany({
+          where: { userId, vote: { groupId } },
+        });
+
+        if (scopeAll) {
+          await tx.groupMember.deleteMany({
+            where: {
+              userId,
+              role: { not: "admin" },
+              group: { adminId: req.currentUser!.id },
+            },
+          });
+        } else {
+          await tx.groupMember.delete({
+            where: { groupId_userId: { groupId, userId } },
+          });
+        }
+
+        const remaining = await tx.groupMember.count({ where: { userId } });
+        if (remaining === 0) {
+          await tx.refreshToken.updateMany({
+            where: { userId, revokedAt: null },
+            data: { revokedAt: new Date() },
+          });
+        }
+      });
+
       res.status(204).end();
     } catch (err) {
       next(err);

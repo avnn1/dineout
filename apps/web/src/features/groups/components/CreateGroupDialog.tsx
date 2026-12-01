@@ -10,7 +10,7 @@ import { toast } from "../../../lib/store";
 import { useCreateGroup } from "../queries";
 
 const schema = z.object({
-  name: z.string().trim().min(2, "Group name must be at least 2 characters").max(100),
+  name: z.string().trim().min(2, "Dineout name must be at least 2 characters").max(100),
 });
 type Values = z.infer<typeof schema>;
 
@@ -29,8 +29,8 @@ export function CreateGroupDialog({ open, onClose }: { open: boolean; onClose: (
     <Dialog
       open={open}
       onClose={close}
-      title="New group"
-      description="A group holds members and place votes."
+      title="New dineout"
+      description="Existing members from your previous dineouts are included automatically."
     >
       <form
         className="space-y-3.5"
@@ -40,7 +40,7 @@ export function CreateGroupDialog({ open, onClose }: { open: boolean; onClose: (
             { name: values.name },
             {
               onSuccess: () => {
-                toast("Group created", { variant: "success" });
+                toast("Dineout created", { variant: "success" });
                 close();
               },
               onError: (err) => setError(errorMessage(err)),
@@ -48,8 +48,8 @@ export function CreateGroupDialog({ open, onClose }: { open: boolean; onClose: (
           );
         })}
       >
-        <Field label="Group name" error={form.formState.errors.name?.message}>
-          <Input autoFocus placeholder="e.g. Sunset Office" {...form.register("name")} />
+        <Field label="Dineout name" error={form.formState.errors.name?.message}>
+          <Input autoFocus placeholder="e.g. Wednesday Lunch" {...form.register("name")} />
         </Field>
         <FormError>{error}</FormError>
         <div className="flex justify-end gap-2 pt-1">
@@ -57,7 +57,7 @@ export function CreateGroupDialog({ open, onClose }: { open: boolean; onClose: (
             Cancel
           </Button>
           <Button type="submit" loading={mutation.isPending}>
-            Create group
+            Create dineout
           </Button>
         </div>
       </form>

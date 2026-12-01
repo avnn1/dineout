@@ -37,7 +37,6 @@ export const loginAdminSchema = z.object({
 export type LoginAdminInput = z.infer<typeof loginAdminSchema>;
 
 export const loginMemberSchema = z.object({
-  groupId: uuidSchema,
   username: usernameSchema,
   password: z.string().min(1, "Password is required"),
 });
@@ -178,6 +177,11 @@ export const startRunoffSchema = z.object({
   voteDeadline: isoDate,
 });
 export type StartRunoffInput = z.infer<typeof startRunoffSchema>;
+
+export const extendOrderDeadlineSchema = z.object({
+  orderDeadline: isoDate,
+});
+export type ExtendOrderDeadlineInput = z.infer<typeof extendOrderDeadlineSchema>;
 
 export const itemTypeSchema = z.enum(["food", "drink"]);
 
