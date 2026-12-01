@@ -240,6 +240,7 @@ router.post(
               accountType: "member",
               passwordHash: hashes[i],
               displayName: m.displayName,
+              mustPromptPasswordChange: true,
               memberships: {
                 create: { groupId, role: "member", username: m.username },
               },
@@ -306,7 +307,10 @@ router.post(
 
       await prisma.user.update({
         where: { id: userId },
-        data: { passwordHash: await bcrypt.hash(input.newPassword, 12) },
+        data: {
+          passwordHash: await bcrypt.hash(input.newPassword, 12),
+          mustPromptPasswordChange: true,
+        },
       });
       await prisma.refreshToken.updateMany({
         where: { userId, revokedAt: null },

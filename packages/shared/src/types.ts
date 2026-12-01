@@ -7,6 +7,7 @@ export interface SessionUser {
   accountType: "admin" | "member";
   email: string | null;
   displayName: string;
+  mustPromptPasswordChange: boolean;
 }
 
 export interface GroupSummary {

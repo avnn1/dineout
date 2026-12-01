@@ -1,6 +1,7 @@
 import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
 import { LogOut, UserRound, UsersRound } from "lucide-react";
 import { useAuth } from "../../features/auth/use-auth";
+import { PasswordPromptDialog } from "../../features/auth/components/PasswordPromptDialog";
 import { BrandMark } from "./BrandMark";
 import { Button } from "../ui/button";
 import { cn, initials } from "../../lib/utils";
@@ -52,6 +53,8 @@ export function AppLayout() {
           <BottomLink to="/profile" icon={<UserRound className="h-4 w-4" />} label="Profile" />
         </div>
       </nav>
+
+      <PasswordPromptDialog open={Boolean(me?.user.mustPromptPasswordChange)} />
     </div>
   );
 }

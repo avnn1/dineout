@@ -32,12 +32,14 @@ export function publicUser(user: {
   accountType: "admin" | "member";
   email: string | null;
   displayName: string;
+  mustPromptPasswordChange?: boolean;
 }) {
   return {
     id: user.id,
     accountType: user.accountType,
     email: user.accountType === "admin" ? user.email : null,
     displayName: user.displayName,
+    mustPromptPasswordChange: Boolean(user.mustPromptPasswordChange),
   };
 }
 
@@ -199,11 +201,26 @@ router.patch("/password", requireAuth, async (req, res, next) => {
 
     await prisma.user.update({
       where: { id: user.id },
-      data: { passwordHash: await bcrypt.hash(input.newPassword, 12) },
+      data: {
+        passwordHash: await bcrypt.hash(input.newPassword, 12),
+        mustPromptPasswordChange: false,
+      },
     });
     await prisma.refreshToken.updateMany({
       where: { userId: user.id, revokedAt: null },
       data: { revokedAt: new Date() },
+    });
+    res.status(204).end();
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post("/password-prompt/dismiss", requireAuth, async (req, res, next) => {
+  try {
+    await prisma.user.update({
+      where: { id: req.currentUser!.id },
+      data: { mustPromptPasswordChange: false },
     });
     res.status(204).end();
   } catch (err) {

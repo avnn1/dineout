@@ -31,10 +31,11 @@ enum SummarySource {
 model User {
   id                 String    @id @db.Char(36)
   accountType        AccountType
-  email              String?   @unique @db.VarChar(255)
-  passwordHash       String    @map("password_hash") @db.VarChar(255)
-  displayName        String    @map("display_name") @db.VarChar(100)
-  createdAt          DateTime  @default(now()) @map("created_at")
+  email                    String?     @unique @db.VarChar(255)
+  passwordHash             String      @map("password_hash") @db.VarChar(255)
+  displayName              String      @map("display_name") @db.VarChar(100)
+  mustPromptPasswordChange Boolean     @default(false) @map("must_prompt_password_change")
+  createdAt                DateTime    @default(now()) @map("created_at")
 
   memberships   GroupMember[]
   ownedGroups   Group[]          @relation("GroupAdmin")
