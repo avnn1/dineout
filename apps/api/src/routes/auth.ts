@@ -3,13 +3,10 @@ import bcrypt from "bcryptjs";
 import rateLimit from "express-rate-limit";
 import {
   changePasswordSchema,
-  loginAdminSchema,
-  loginMemberSchema,
-  registerAdminSchema,
+  loginSchema,
 } from "@dineout/shared";
 import { prisma } from "../db/prisma.js";
-import { randomId } from "../lib/crypto.js";
-import { conflict, notFound, unauthorized } from "../lib/errors.js";
+import { unauthorized } from "../lib/errors.js";
 import {
   REFRESH_COOKIE,
   clearAuthCookies,
@@ -73,75 +70,48 @@ async function issueSession(
   setAuthCookies(res, accessToken, refresh.token);
 }
 
-router.post("/admin/register", loginLimiter, async (req, res, next) => {
-  try {
-    const input = registerAdminSchema.parse(req.body);
-    const existing = await prisma.user.findUnique({ where: { email: input.email } });
-    if (existing) throw conflict("Email is already registered");
+async function authenticateAdminByEmail(email: string, password: string) {
+  const user = await prisma.user.findUnique({ where: { email } });
+  if (!user || user.accountType !== "admin") return null;
+  const ok = await bcrypt.compare(password, user.passwordHash);
+  return ok ? { user, session: {} as SessionTarget } : null;
+}
 
-    const user = await prisma.user.create({
-      data: {
-        id: randomId(),
-        accountType: "admin",
-        email: input.email,
-        passwordHash: await bcrypt.hash(input.password, 12),
-        displayName: input.displayName,
-      },
-    });
+async function authenticateMemberByUsername(username: string, password: string) {
+  const memberships = await prisma.groupMember.findMany({
+    where: { username },
+    include: { user: true },
+    orderBy: { joinedAt: "desc" },
+  });
 
-    await issueSession(res, user);
-    res.status(201).json({ user: publicUser(user) });
-  } catch (err) {
-    next(err);
+  const seenUsers = new Set<string>();
+  for (const membership of memberships) {
+    if (seenUsers.has(membership.userId)) continue;
+    seenUsers.add(membership.userId);
+    if (membership.user.accountType !== "member") continue;
+    if (await bcrypt.compare(password, membership.user.passwordHash)) {
+      return {
+        user: membership.user,
+        session: { groupId: membership.groupId, role: membership.role } satisfies SessionTarget,
+      };
+    }
   }
-});
+  return null;
+}
 
-router.post("/admin/login", loginLimiter, async (req, res, next) => {
+router.post("/login", loginLimiter, async (req, res, next) => {
   try {
-    const input = loginAdminSchema.parse(req.body);
-    const user = await prisma.user.findUnique({ where: { email: input.email } });
-    if (!user || user.accountType !== "admin") {
-      throw unauthorized("Incorrect email or password");
-    }
-    const ok = await bcrypt.compare(input.password, user.passwordHash);
-    if (!ok) throw unauthorized("Incorrect email or password");
+    const input = loginSchema.parse(req.body);
+    const result = input.identifier.includes("@")
+      ? await authenticateAdminByEmail(input.identifier, input.password)
+      : await authenticateMemberByUsername(input.identifier, input.password);
 
-    await issueSession(res, user);
-    res.json({ user: publicUser(user) });
-  } catch (err) {
-    next(err);
-  }
-});
-
-router.post("/member/login", loginLimiter, async (req, res, next) => {
-  try {
-    const input = loginMemberSchema.parse(req.body);
-    const memberships = await prisma.groupMember.findMany({
-      where: { username: input.username },
-      include: { user: true },
-      orderBy: { joinedAt: "desc" },
-    });
-
-    const seenUsers = new Set<string>();
-    let matched: (typeof memberships)[number] | null = null;
-    for (const membership of memberships) {
-      if (seenUsers.has(membership.userId)) continue;
-      seenUsers.add(membership.userId);
-      if (await bcrypt.compare(input.password, membership.user.passwordHash)) {
-        matched = membership;
-        break;
-      }
+    if (!result) {
+      throw unauthorized("Incorrect email/username or password");
     }
 
-    if (!matched) {
-      throw unauthorized("Incorrect username or password");
-    }
-
-    await issueSession(res, matched.user, {
-      groupId: matched.groupId,
-      role: matched.role,
-    });
-    res.json({ user: publicUser(matched.user) });
+    await issueSession(res, result.user, result.session);
+    res.json({ user: publicUser(result.user) });
   } catch (err) {
     next(err);
   }

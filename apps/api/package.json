@@ -11,6 +11,7 @@
     "prisma:migrate": "prisma migrate dev",
     "prisma:deploy": "prisma migrate deploy",
     "seed": "tsx prisma/seed.ts",
+    "admin:create": "tsx prisma/create-admin.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },

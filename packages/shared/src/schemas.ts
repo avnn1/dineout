@@ -42,6 +42,23 @@ export const loginMemberSchema = z.object({
 });
 export type LoginMemberInput = z.infer<typeof loginMemberSchema>;
 
+export const loginSchema = z.object({
+  identifier: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .min(1, "Email or username is required")
+    .refine(
+      (value) =>
+        value.includes("@")
+          ? emailSchema.safeParse(value).success
+          : usernameSchema.safeParse(value).success,
+      "Enter a valid email or username",
+    ),
+  password: z.string().min(1, "Password is required"),
+});
+export type LoginInput = z.infer<typeof loginSchema>;
+
 export const changePasswordSchema = z.object({
   currentPassword: z.string().min(1, "Current password is required"),
   newPassword: password,

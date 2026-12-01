@@ -11,6 +11,7 @@
     "db:generate": "pnpm --filter @dineout/api prisma:generate",
     "db:migrate": "pnpm --filter @dineout/api prisma:migrate",
     "db:seed": "pnpm --filter @dineout/api seed",
+    "admin:create": "pnpm --filter @dineout/api admin:create",
     "typecheck": "pnpm -r --parallel typecheck",
     "test": "pnpm --filter @dineout/api test"
   },

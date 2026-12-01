@@ -3,7 +3,6 @@ import { useAuth } from "./features/auth/use-auth";
 import { AppLayout } from "./components/layout/AppLayout";
 import { BrandMark } from "./components/layout/BrandMark";
 import { LoginPage } from "./features/auth/pages/LoginPage";
-import { RegisterPage } from "./features/auth/pages/RegisterPage";
 import { GroupsPage } from "./features/groups/pages/GroupsPage";
 import { GroupPage } from "./features/groups/pages/GroupPage";
 import { VoteFormPage } from "./features/votes/pages/VoteFormPage";
@@ -46,7 +45,6 @@ export default function App() {
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
-      <Route path="/register" element={<RegisterPage />} />
       <Route element={<ProtectedLayout />}>
         <Route index element={<GroupsPage />} />
         <Route path="groups/:groupId" element={<GroupPage />} />
