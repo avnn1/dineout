@@ -24,7 +24,7 @@ export function RunoffPanel({ vote }: { vote: VoteSummary }) {
   const submit = () => {
     setError(null);
     if (new Date(fromJakartaInput(voteDeadline)) <= new Date()) {
-      setError("The new voting deadline must be in the future");
+      setError("Batas voting baru harus di masa depan");
       return;
     }
     start.mutate(
@@ -37,24 +37,24 @@ export function RunoffPanel({ vote }: { vote: VoteSummary }) {
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
-          <RefreshCcw className="h-4 w-4 text-primary" /> Round {nextRound}
+          <RefreshCcw className="h-4 w-4 text-primary" /> Putaran {nextRound}
         </CardTitle>
         <p className="mt-0.5 text-[13px] text-muted-foreground">
-          Set a new voting deadline. Everyone’s pick is cleared so members can vote again.
+          Atur batas voting baru. Pilihan sebelumnya direset supaya anggota bisa pilih ulang.
         </p>
       </CardHeader>
       <CardBody className="space-y-3.5">
         <div className="rounded-md border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-[13px] text-amber-800">
           {vote.leaders.length > 1 ? (
             <>
-              Tied vote:{" "}
+              Suara seri:{" "}
               <strong>
                 {candidates.map((option) => `${option.name} (${option.voteCount})`).join(", ")}
               </strong>
-              . Only these places are in the new round.
+              . Hanya tempat ini yang ikut putaran baru.
             </>
           ) : (
-            "No votes yet. Every remaining place is back in the runoff."
+            "Belum ada suara masuk. Semua tempat dibuka lagi untuk voting ulang."
           )}
         </div>
 
@@ -63,17 +63,17 @@ export function RunoffPanel({ vote }: { vote: VoteSummary }) {
             <li key={option.id} className="flex items-center justify-between gap-2 px-3 py-2">
               <span className="min-w-0 truncate text-[13px] font-medium">{option.name}</span>
               <Badge variant="outline">
-                <span className="nums">{option.voteCount}</span> {option.voteCount === 1 ? "vote" : "votes"}
+                <span className="nums">{option.voteCount}</span> suara
               </Badge>
             </li>
           ))}
         </ul>
 
         <p className="text-2xs text-muted-foreground">
-          Places left out of the new round stay in the results marked as eliminated.
+          Tempat lain tetap tampil di hasil dengan status gugur.
         </p>
 
-        <Field label="New voting deadline">
+        <Field label="Batas voting baru">
           <Input
             type="datetime-local"
             value={voteDeadline}

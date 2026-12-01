@@ -15,7 +15,7 @@ function Splash() {
   return (
     <div className="flex min-h-dvh flex-col items-center justify-center gap-4">
       <BrandMark className="h-11 w-11 rounded-xl" iconClassName="h-5 w-5" />
-      <p className="text-[13px] text-muted-foreground">Loading…</p>
+      <p className="text-[13px] text-muted-foreground">Memuat…</p>
     </div>
   );
 }
@@ -33,9 +33,9 @@ function NotFound() {
   return (
     <div className="flex min-h-[60dvh] flex-col items-center justify-center text-center">
       <p className="text-2xs uppercase tracking-[0.18em] text-muted-foreground">404</p>
-      <h1 className="mt-2 text-xl font-semibold tracking-tight">Page not found</h1>
+      <h1 className="mt-2 text-xl font-semibold tracking-tight">Halaman tidak ditemukan</h1>
       <p className="mt-1 text-[13px] text-muted-foreground">
-        The link you opened isn’t available.
+        Link yang dibuka tidak tersedia.
       </p>
     </div>
   );

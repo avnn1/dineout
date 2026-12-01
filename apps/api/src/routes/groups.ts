@@ -6,6 +6,7 @@ import {
   memberRoleSchema,
   resetMemberPasswordSchema,
   uuidSchema,
+  type BulkMemberRow,
 } from "@dineout/shared";
 import { prisma } from "../db/prisma.js";
 import { randomId } from "../lib/crypto.js";
@@ -207,6 +208,73 @@ router.get("/:groupId/members", requireGroupMember(), async (req, res, next) => 
   }
 });
 
+async function createBulkMembersForGroups(groupIds: string[], members: BulkMemberRow[]) {
+  const usernames = members.map((m) => m.username);
+  if (new Set(usernames).size !== usernames.length) {
+    throw badRequest("Daftar mengandung username yang sama");
+  }
+
+  const existing = await prisma.groupMember.findMany({
+    where: { groupId: { in: groupIds }, username: { in: usernames } },
+    select: { username: true },
+  });
+  if (existing.length > 0) {
+    const taken = [...new Set(existing.map((e) => e.username).filter(Boolean))];
+    throw conflict(`Username sudah dipakai: ${taken.join(", ")}`);
+  }
+
+  const hashes = await Promise.all(members.map((m) => bcrypt.hash(m.password, 12)));
+
+  const created = await prisma.$transaction(
+    members.map((m, i) =>
+      prisma.user.create({
+        data: {
+          id: randomId(),
+          accountType: "member",
+          passwordHash: hashes[i],
+          displayName: m.displayName,
+          mustPromptPasswordChange: true,
+          memberships: {
+            create: groupIds.map((groupId) => ({
+              groupId,
+              role: "member",
+              username: m.username,
+            })),
+          },
+        },
+        select: { id: true, displayName: true },
+      }),
+    ),
+  );
+
+  return created.map((c, i) => ({
+    userId: c.id,
+    displayName: c.displayName,
+    username: members[i].username,
+  }));
+}
+
+router.post("/members/bulk", requireAdminAccount, async (req, res, next) => {
+  try {
+    const input = bulkMembersSchema.parse(req.body);
+    const ownedGroups = await prisma.group.findMany({
+      where: { adminId: req.currentUser!.id },
+      select: { id: true },
+    });
+    if (ownedGroups.length === 0) {
+      throw badRequest("Buat minimal 1 dineout dulu sebelum tambah user");
+    }
+
+    const created = await createBulkMembersForGroups(
+      ownedGroups.map((g) => g.id),
+      input.members,
+    );
+    res.status(201).json({ created });
+  } catch (err) {
+    next(err);
+  }
+});
+
 router.post(
   "/:groupId/members/bulk",
   requireGroupMember(),
@@ -214,49 +282,8 @@ router.post(
   async (req, res, next) => {
     try {
       const input = bulkMembersSchema.parse(req.body);
-      const groupId = req.params.groupId;
-
-      const usernames = input.members.map((m) => m.username);
-      const uniqueCheck = new Set(usernames);
-      if (uniqueCheck.size !== usernames.length) {
-        throw badRequest("The list contains a duplicate username");
-      }
-
-      const existing = await prisma.groupMember.findMany({
-        where: { groupId, username: { in: usernames } },
-        select: { username: true },
-      });
-      if (existing.length > 0) {
-        throw conflict(`Username sudah dipakai: ${existing.map((e) => e.username).join(", ")}`);
-      }
-
-      const hashes = await Promise.all(input.members.map((m) => bcrypt.hash(m.password, 12)));
-
-      const created = await prisma.$transaction(
-        input.members.map((m, i) =>
-          prisma.user.create({
-            data: {
-              id: randomId(),
-              accountType: "member",
-              passwordHash: hashes[i],
-              displayName: m.displayName,
-              mustPromptPasswordChange: true,
-              memberships: {
-                create: { groupId, role: "member", username: m.username },
-              },
-            },
-            select: { id: true, displayName: true },
-          }),
-        ),
-      );
-
-      res.status(201).json({
-        created: created.map((c, i) => ({
-          userId: c.id,
-          displayName: c.displayName,
-          username: input.members[i].username,
-        })),
-      });
+      const created = await createBulkMembersForGroups([req.params.groupId], input.members);
+      res.status(201).json({ created });
     } catch (err) {
       next(err);
     }

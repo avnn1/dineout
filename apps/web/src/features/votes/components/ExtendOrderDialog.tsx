@@ -46,22 +46,22 @@ export function ExtendOrderDialog({
     const iso = fromJakartaInput(orderDeadline);
     const nextDate = new Date(iso);
     if (Number.isNaN(nextDate.getTime())) {
-      setError("Enter a valid order deadline");
+      setError("Batas waktu order tidak valid");
       return;
     }
     if (nextDate <= new Date()) {
-      setError("The new order deadline must be in the future");
+      setError("Batas waktu baru harus di masa depan");
       return;
     }
     if (nextDate <= new Date(currentDeadline)) {
-      setError("The new order deadline must be later than the current deadline");
+      setError("Batas waktu baru harus lebih lama dari sekarang");
       return;
     }
     mutation.mutate(
       { orderDeadline: iso },
       {
         onSuccess: () => {
-          toast("Order deadline extended", { variant: "success" });
+          toast("Batas waktu order diperpanjang", { variant: "success" });
           onClose();
         },
         onError: (err) => setError(errorMessage(err)),
@@ -73,8 +73,8 @@ export function ExtendOrderDialog({
     <Dialog
       open={open}
       onClose={onClose}
-      title="Extend order deadline"
-      description={`Current deadline: ${formatDate(currentDeadline)}`}
+      title="Perpanjang waktu order"
+      description={`Batas sekarang: ${formatDate(currentDeadline)}`}
     >
       <form
         className="space-y-3.5"
@@ -100,7 +100,7 @@ export function ExtendOrderDialog({
           ))}
         </div>
 
-        <Field label="New order deadline">
+        <Field label="Batas order baru">
           <Input
             type="datetime-local"
             value={orderDeadline}

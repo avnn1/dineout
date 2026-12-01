@@ -25,8 +25,8 @@ export const ITEM_TYPES = ["food", "drink"] as const;
 export type ItemType = (typeof ITEM_TYPES)[number];
 
 export const ITEM_TYPE_LABEL: Record<ItemType, string> = {
-  food: "Food",
-  drink: "Drink",
+  food: "Makanan",
+  drink: "Minuman",
 };
 
 export function voteStatusAt(

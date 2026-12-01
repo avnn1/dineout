@@ -34,8 +34,8 @@ export function SummaryPage() {
   const [error, setError] = useState<string | null>(null);
 
   if (!voteId) return null;
-  if (voteQuery.isLoading) return <LoadingBlock label="Loading recap" />;
-  if (voteQuery.isError || !voteQuery.data) return <FormError>Vote not found.</FormError>;
+  if (voteQuery.isLoading) return <LoadingBlock label="Memuat rekap" />;
+  if (voteQuery.isError || !voteQuery.data) return <FormError>Voting tidak ditemukan.</FormError>;
 
   const { vote, role } = voteQuery.data;
   const isAdmin = role === "admin";
@@ -48,9 +48,9 @@ export function SummaryPage() {
           to={`/votes/${vote.id}`}
           className="inline-flex items-center gap-1.5 text-[13px] text-muted-foreground hover:text-foreground"
         >
-          <ArrowLeft className="h-3.5 w-3.5" /> Back to vote
+          <ArrowLeft className="h-3.5 w-3.5" /> Kembali
         </Link>
-        <FormError>Only admins and mods can open recaps and bills.</FormError>
+        <FormError>Hanya admin dan mod yang bisa buka rekap dan tagihan.</FormError>
       </div>
     );
   }
@@ -58,7 +58,7 @@ export function SummaryPage() {
   const startManual = () => {
     setError(null);
     if (!ordersQuery.data) {
-      setError("Order data isn’t ready yet. Try again in a moment.");
+      setError("Data pesanan belum siap. Coba sebentar lagi.");
       return;
     }
     setEditor(aggregateOrders(ordersQuery.data.orders));
@@ -68,7 +68,7 @@ export function SummaryPage() {
     if (!editor) return;
     manual.mutate(items, {
       onSuccess: () => {
-        toast("Recap saved", { variant: "success" });
+        toast("Rekap disimpan", { variant: "success" });
         setEditor(null);
       },
       onError: (err) => setError(errorMessage(err)),
@@ -81,24 +81,21 @@ export function SummaryPage() {
         to={`/votes/${vote.id}`}
         className="inline-flex items-center gap-1.5 text-[13px] text-muted-foreground hover:text-foreground"
       >
-        <ArrowLeft className="h-3.5 w-3.5" /> Back to vote
+        <ArrowLeft className="h-3.5 w-3.5" /> Kembali
       </Link>
 
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight">Order recap</h1>
+          <h1 className="text-xl font-semibold tracking-tight">Rekap pesanan</h1>
           <p className="mt-1 text-[13px] text-muted-foreground">
             {vote.storeName} ·{" "}
-            <span className="nums">
-              {ordersQuery.data?.orders.length ?? 0}{" "}
-              {(ordersQuery.data?.orders.length ?? 0) === 1 ? "order" : "orders"}
-            </span>
+            <span className="nums">{ordersQuery.data?.orders.length ?? 0} pesanan</span>
             {" · "}
             {vote.status === "closed"
-              ? "voting closed"
+              ? "voting selesai"
               : vote.status === "pending"
-                ? "waiting for menu"
-                : "in progress"}
+                ? "tunggu menu"
+                : "sedang jalan"}
           </p>
         </div>
         {isAdmin ? (
@@ -110,13 +107,13 @@ export function SummaryPage() {
         ) : null}
       </div>
 
-      {!canEdit ? <FormError>Only admins and mods can create recaps.</FormError> : null}
+      {!canEdit ? <FormError>Hanya admin dan mod yang bisa buat rekap.</FormError> : null}
 
       {vote.status === "open" || vote.status === "pending" ? (
         <FormError>
           {vote.status === "open"
-            ? "Voting is still open. A recap can be created once the voting deadline passes."
-            : "The menu isn’t uploaded yet. A recap can be created once an admin opens the order form."}
+            ? "Voting masih jalan. Rekap baru bisa dibuat setelah voting selesai."
+            : "Menu belum diunggah. Rekap bisa dibuat setelah form order dibuka."}
         </FormError>
       ) : null}
 
@@ -124,9 +121,9 @@ export function SummaryPage() {
         <Card>
           <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3">
             <div>
-              <CardTitle>Create recap</CardTitle>
+              <CardTitle>Buat rekap</CardTitle>
               <p className="mt-0.5 text-[13px] text-muted-foreground">
-                Merge identical orders, then save them as the basis for the bill.
+                Gabungkan pesanan yang sama sebelum hitung tagihan.
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -148,7 +145,7 @@ export function SummaryPage() {
               />
             ) : (
               <p className="text-[13px] text-muted-foreground">
-                Click Sort manually to start merging orders.
+                Klik Sort manually untuk mulai gabung pesanan.
               </p>
             )}
           </CardBody>
@@ -157,19 +154,19 @@ export function SummaryPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Saved recaps</CardTitle>
+          <CardTitle>Rekap tersimpan</CardTitle>
           <p className="mt-0.5 text-[13px] text-muted-foreground">
-            A recap is a snapshot. Order changes after the recap don’t change older bills.
+            Perubahan pesanan setelah rekap disimpan tidak mengubah tagihan lama.
           </p>
         </CardHeader>
         <CardBody>
           {summariesQuery.isLoading ? (
-            <LoadingBlock label="Loading recap" />
+            <LoadingBlock label="Memuat rekap" />
           ) : !summariesQuery.data?.summaries.length ? (
             <EmptyState
               icon={<Receipt className="h-5 w-5" />}
-              title="No recaps yet"
-              description="Create a manual recap once voting closes."
+              title="Belum ada rekap"
+              description="Buat rekap setelah pesanan masuk."
             />
           ) : (
             <div className="space-y-2.5">
@@ -183,7 +180,7 @@ export function SummaryPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Bills created</CardTitle>
+          <CardTitle>Tagihan dibuat</CardTitle>
         </CardHeader>
         <CardBody>
           {billsQuery.data?.bills.length ? (
@@ -197,7 +194,7 @@ export function SummaryPage() {
                   <div>
                     <p className="text-[13px] font-medium">{formatDate(bill.createdAt)}</p>
                     <p className="text-2xs text-muted-foreground">
-                      <span className="nums">{bill.totalUsers}</span> {bill.totalUsers === 1 ? "member" : "members"}
+                      <span className="nums">{bill.totalUsers}</span> anggota
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
@@ -210,7 +207,7 @@ export function SummaryPage() {
               ))}
             </div>
           ) : (
-            <p className="text-[13px] text-muted-foreground">No bills yet.</p>
+            <p className="text-[13px] text-muted-foreground">Belum ada tagihan.</p>
           )}
         </CardBody>
       </Card>

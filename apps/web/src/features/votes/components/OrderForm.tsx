@@ -99,7 +99,7 @@ export function OrderForm({
   const submit = () => {
     setError(null);
     if (filled.length === 0) {
-      setError("Add at least one item");
+      setError("Isi minimal satu item");
       return;
     }
     mutation.mutate(
@@ -112,8 +112,8 @@ export function OrderForm({
       {
         onSuccess: () => {
           setIsEditing(false);
-          toast("Order saved", {
-            description: "Your order is locked. Click Edit order if you want to change it.",
+          toast("Pesanan disimpan", {
+            description: "Klik Edit order kalau mau ubah pesanan.",
             variant: "success",
           });
           onSaved?.();
@@ -128,9 +128,9 @@ export function OrderForm({
       <div className="space-y-4">
         <div className="rounded-md border border-border bg-muted/20">
           <div className="flex items-center justify-between border-b border-border px-3 py-2">
-            <span className="text-[13px] font-semibold">Your order</span>
+            <span className="text-[13px] font-semibold">Pesanan kamu</span>
             <Badge variant="success">
-              <Lock className="h-3 w-3" /> Locked
+              <Lock className="h-3 w-3" /> Terkunci
             </Badge>
           </div>
           <div className="divide-y divide-border">
@@ -160,10 +160,8 @@ export function OrderForm({
 
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3">
           <div className="text-2xs text-muted-foreground">
-            Last updated {formatDate(savedOrder.updatedAt)} ·{" "}
-            <span className="nums">
-              {savedOrder.items.length} {savedOrder.items.length === 1 ? "item" : "items"}
-            </span>
+            Terakhir diubah {formatDate(savedOrder.updatedAt)} ·{" "}
+            <span className="nums">{savedOrder.items.length} item</span>
           </div>
           {!disabled ? (
             <Button type="button" variant="outline" onClick={() => setIsEditing(true)}>
@@ -179,7 +177,7 @@ export function OrderForm({
     <div className="space-y-4">
       <div className="grid gap-3 lg:grid-cols-2">
         <ItemSection
-          title="Food"
+          title="Makanan"
           rows={food}
           disabled={disabled}
           onChange={(key, patch) => updateRow("food", key, patch)}
@@ -187,7 +185,7 @@ export function OrderForm({
           onRemove={(key) => removeRow("food", key)}
         />
         <ItemSection
-          title="Drinks"
+          title="Minuman"
           rows={drink}
           disabled={disabled}
           onChange={(key, patch) => updateRow("drink", key, patch)}
@@ -202,11 +200,11 @@ export function OrderForm({
         <div className="text-2xs text-muted-foreground">
           {savedOrder ? (
             <>
-              Last updated {formatDate(savedOrder.updatedAt)} ·{" "}
-              <span className="nums">{filled.length} {filled.length === 1 ? "item" : "items"}</span>
+              Terakhir diubah {formatDate(savedOrder.updatedAt)} ·{" "}
+              <span className="nums">{filled.length} item</span>
             </>
           ) : (
-            <span className="nums">{filled.length} {filled.length === 1 ? "item" : "items"} ready to save</span>
+            <span className="nums">{filled.length} item siap disimpan</span>
           )}
         </div>
         <div className="flex items-center gap-2">
@@ -244,8 +242,7 @@ function ItemSection({
       <div className="flex items-center justify-between border-b border-border px-3 py-2">
         <span className="text-[13px] font-semibold">{title}</span>
         <Badge variant="outline">
-          {rows.filter((r) => r.name.trim()).length}{" "}
-          {rows.filter((r) => r.name.trim()).length === 1 ? "item" : "items"}
+          {rows.filter((r) => r.name.trim()).length} item
         </Badge>
       </div>
       <div className="space-y-2.5 p-3">
@@ -253,7 +250,7 @@ function ItemSection({
           <div key={row.key} className="space-y-1.5">
             <div className="flex items-center gap-1.5">
               <Input
-                placeholder={`${title === "Food" ? "Food" : "Drink"} name`}
+                placeholder={`Nama ${title === "Makanan" ? "makanan" : "minuman"}`}
                 value={row.name}
                 disabled={disabled}
                 onChange={(event) => onChange(row.key, { name: event.target.value })}
@@ -264,7 +261,7 @@ function ItemSection({
                   className="px-2 text-muted-foreground disabled:opacity-40"
                   onClick={() => onChange(row.key, { qty: Math.max(1, row.qty - 1) })}
                   disabled={disabled || row.qty <= 1}
-                  aria-label="Decrease quantity"
+                  aria-label="Kurangi jumlah"
                 >
                   <Minus className="h-3 w-3" />
                 </button>
@@ -274,7 +271,7 @@ function ItemSection({
                   className="px-2 text-muted-foreground disabled:opacity-40"
                   onClick={() => onChange(row.key, { qty: Math.min(99, row.qty + 1) })}
                   disabled={disabled || row.qty >= 99}
-                  aria-label="Increase quantity"
+                  aria-label="Tambah jumlah"
                 >
                   <Plus className="h-3 w-3" />
                 </button>
@@ -286,14 +283,14 @@ function ItemSection({
                   disabled && "pointer-events-none opacity-40",
                 )}
                 onClick={() => onRemove(row.key)}
-                aria-label="Remove item"
+                aria-label="Hapus item"
               >
                 <Trash2 className="h-4 w-4" />
               </button>
             </div>
             <Input
               className="h-8 text-[13px]"
-              placeholder="Note (optional) — e.g. no chili sauce"
+              placeholder="Catatan (opsional) — cth. tanpa sambal"
               value={row.note}
               disabled={disabled}
               onChange={(event) => onChange(row.key, { note: event.target.value })}
@@ -301,7 +298,7 @@ function ItemSection({
           </div>
         ))}
         <Button type="button" variant="ghost" size="sm" onClick={onAdd} disabled={disabled} className="w-full">
-          <Plus className="h-3.5 w-3.5" /> Add {title === "Food" ? "food" : "drink"}
+          <Plus className="h-3.5 w-3.5" /> Add {title === "Makanan" ? "food" : "drink"}
         </Button>
       </div>
     </div>

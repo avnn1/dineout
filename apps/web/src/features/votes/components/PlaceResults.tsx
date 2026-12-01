@@ -39,28 +39,28 @@ export function PlaceResults({ vote }: { vote: VoteSummary }) {
           <CardTitle>
             {isOpen
               ? vote.round > 1
-                ? `Round ${vote.round}: pick a place`
-                : "Pick a place"
-              : "Voting results"}
+                ? `Putaran ${vote.round}: pilih tempat`
+                : "Pilih tempat"
+              : "Hasil voting"}
           </CardTitle>
           <p className="mt-0.5 text-[13px] text-muted-foreground">
             {isOpen
               ? vote.round > 1
-                ? "Pick one of the remaining places. You can change your pick before the voting deadline."
-                : "Pick one place. You can change your pick before the voting deadline."
+                ? "Pilih salah satu tempat tersisa. Pilihan bisa diubah sebelum batas voting."
+                : "Pilih satu tempat. Pilihan bisa diubah sebelum batas voting."
               : vote.winnerOptionId
-                ? "The place with the most votes becomes the order place automatically."
+                ? "Tempat dengan suara terbanyak otomatis jadi lokasi order."
                 : vote.totalVotes > 0
-                  ? "Tied vote. The runoff includes only the tied places."
-                  : "No votes yet. The runoff opens with all places."}
+                  ? "Suara seri. Voting ulang hanya untuk tempat yang seri."
+                  : "Belum ada suara. Voting ulang dibuka untuk semua tempat."}
           </p>
         </div>
         <Badge variant="outline">
-          <span className="nums">{vote.totalVotes}</span> {vote.totalVotes === 1 ? "vote" : "votes"}
+          <span className="nums">{vote.totalVotes}</span> suara
         </Badge>
       </CardHeader>
       <CardBody className="space-y-2">
-        <div role={isOpen ? "radiogroup" : undefined} aria-label={isOpen ? "Places" : undefined} className="space-y-2">
+        <div role={isOpen ? "radiogroup" : undefined} aria-label={isOpen ? "Daftar tempat" : undefined} className="space-y-2">
           {vote.options.map((option) => {
             const selected = vote.myOptionId === option.id;
             const winner = resultsReady && option.isWinner;
@@ -120,10 +120,10 @@ export function PlaceResults({ vote }: { vote: VoteSummary }) {
                     <span className="truncate text-[13px] font-medium">{option.name}</span>
                     {winner ? (
                       <Badge variant="success">
-                        <Crown className="h-3 w-3" /> Winner
+                        <Crown className="h-3 w-3" /> Terpilih
                       </Badge>
                     ) : eliminated ? (
-                      <Badge variant="outline">Eliminated</Badge>
+                      <Badge variant="outline">Gugur</Badge>
                     ) : null}
                   </div>
                   {option.mapsUrl ? (
@@ -156,7 +156,7 @@ export function PlaceResults({ vote }: { vote: VoteSummary }) {
                       />
                     </div>
                     <span className="nums w-12 text-right text-2xs text-muted-foreground">
-                      {option.voteCount} {option.voteCount === 1 ? "vote" : "votes"}
+                      {option.voteCount} suara
                     </span>
                   </div>
                 </div>
@@ -171,8 +171,8 @@ export function PlaceResults({ vote }: { vote: VoteSummary }) {
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
             <p className="text-2xs text-muted-foreground">
               {vote.myOptionId
-                ? "Your pick is saved and can be changed before the voting deadline."
-                : "You haven’t picked a place yet."}
+                ? "Pilihan tersimpan, masih bisa diubah sebelum batas waktu."
+                : "Belum memilih tempat."}
             </p>
             {vote.myOptionId ? (
               <Button
@@ -190,8 +190,8 @@ export function PlaceResults({ vote }: { vote: VoteSummary }) {
         ) : (
           <p className="pt-1 text-2xs text-muted-foreground">
             {vote.myOptionId
-              ? "Your pick is saved."
-              : "You didn’t vote in this round."}
+              ? "Pilihan kamu tersimpan."
+              : "Kamu tidak ikut memilih di putaran ini."}
           </p>
         )}
       </CardBody>

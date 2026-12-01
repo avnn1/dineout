@@ -1,53 +1,72 @@
 import { useState } from "react";
-import { ChevronRight, Plus, UsersRound } from "lucide-react";
+import { ChevronRight, Plus, UserPlus, UsersRound } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useGroups } from "../queries";
 import { useAuth } from "../../auth/use-auth";
 import { Button } from "../../../components/ui/button";
 import { EmptyState, LoadingBlock } from "../../../components/ui/feedback";
 import { FormError } from "../../../components/ui/form";
+import { toast } from "../../../lib/store";
+import { BulkMembersDialog } from "../components/BulkMembersDialog";
 import { CreateGroupDialog } from "../components/CreateGroupDialog";
 
 export function GroupsPage() {
   const { me } = useAuth();
   const groups = useGroups();
   const [createOpen, setCreateOpen] = useState(false);
+  const [addUserOpen, setAddUserOpen] = useState(false);
 
   const isAdmin = me?.user.accountType === "admin";
   const firstName = me?.user.displayName.split(" ")[0];
+
+  const handleAddUser = () => {
+    if (!groups.data || groups.data.groups.length === 0) {
+      toast("Buat dineout dulu", {
+        description: "Klik New dineout sebelum menambah user.",
+        variant: "error",
+      });
+      return;
+    }
+    setAddUserOpen(true);
+  };
 
   return (
     <div className="space-y-6">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h1 className="truncate text-xl font-semibold tracking-tight">
-            {firstName ? `Hi, ${firstName}` : "Your dineouts"}
+            {firstName ? `Halo, ${firstName}` : "Daftar dineout"}
           </h1>
           <p className="mt-1 text-[13px] text-muted-foreground">
-            Pick a dineout to see votes and orders.
+            Pilih grup buat lihat voting dan pesanan.
           </p>
         </div>
         {isAdmin ? (
-          <Button size="sm" onClick={() => setCreateOpen(true)}>
-            <Plus className="h-3.5 w-3.5" /> New dineout
-          </Button>
+          <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+            <Button variant="outline" size="sm" onClick={handleAddUser}>
+              <UserPlus className="h-3.5 w-3.5" /> Add user
+            </Button>
+            <Button size="sm" onClick={() => setCreateOpen(true)}>
+              <Plus className="h-3.5 w-3.5" /> New dineout
+            </Button>
+          </div>
         ) : null}
       </div>
 
-      {groups.isLoading ? <LoadingBlock label="Loading dineouts" /> : null}
+      {groups.isLoading ? <LoadingBlock label="Memuat grup" /> : null}
 
       {groups.isError ? (
-        <FormError>Couldn’t load dineouts. Reload the page.</FormError>
+        <FormError>Gagal memuat daftar grup. Coba refresh halaman.</FormError>
       ) : null}
 
       {groups.data && groups.data.groups.length === 0 ? (
         <EmptyState
           icon={<UsersRound className="h-6 w-6" />}
-          title="No dineouts yet"
+          title="Belum ada grup"
           description={
             isAdmin
-              ? "Create your first dineout, then add member accounts once — they’ll carry over to new dineouts."
-              : "You aren’t in a dineout yet. Ask your admin."
+              ? "Buat grup dulu, lalu tambah akun anggota. Anggota lama otomatis ikut ke grup baru."
+              : "Kamu belum masuk grup mana pun. Hubungi admin."
           }
           action={
             isAdmin ? (
@@ -77,10 +96,10 @@ export function GroupsPage() {
                   ) : null}
                 </div>
                 <p className="mt-0.5 text-[13px] text-muted-foreground">
-                  {group.memberCount} {group.memberCount === 1 ? "member" : "members"}
+                  {group.memberCount} anggota
                   {group.activeVoteCount > 0
-                    ? ` · ${group.activeVoteCount} active ${group.activeVoteCount === 1 ? "vote" : "votes"}`
-                    : " · no active votes"}
+                    ? ` · ${group.activeVoteCount} voting aktif`
+                    : " · belum ada voting aktif"}
                 </p>
               </div>
               <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground/60 transition-colors group-hover:text-foreground" />
@@ -90,6 +109,7 @@ export function GroupsPage() {
       ) : null}
 
       <CreateGroupDialog open={createOpen} onClose={() => setCreateOpen(false)} />
+      <BulkMembersDialog open={addUserOpen} onClose={() => setAddUserOpen(false)} />
     </div>
   );
 }

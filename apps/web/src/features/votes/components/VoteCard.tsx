@@ -26,19 +26,19 @@ export function VoteCard({ vote }: { vote: VoteSummary }) {
   const myStatus =
     vote.status === "open"
       ? vote.myOptionId
-        ? { label: "Vote sent", tone: "text-success" }
-        : { label: "Not voted yet", tone: "text-primary" }
+        ? { label: "Sudah pilih", tone: "text-success" }
+        : { label: "Belum pilih", tone: "text-primary" }
       : vote.status === "ordering"
         ? vote.hasMyOrder
-          ? { label: "Order sent", tone: "text-success" }
-          : { label: "No order yet", tone: "text-primary" }
+          ? { label: "Sudah pesan", tone: "text-success" }
+          : { label: "Belum pesan", tone: "text-primary" }
         : {
             label:
               vote.status === "pending"
                 ? vote.needsRunoff
-                  ? "Waiting for runoff"
-                  : "Waiting for menu"
-                : "Closed",
+                  ? "Tunggu voting ulang"
+                  : "Tunggu menu"
+                : "Selesai",
             tone: "text-muted-foreground",
           };
 
@@ -56,7 +56,7 @@ export function VoteCard({ vote }: { vote: VoteSummary }) {
         <p className="mt-1 truncate text-[13px] text-muted-foreground">{placeLabel}</p>
 
         <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-2xs text-muted-foreground">
-          <span className="nums">{vote.totalVotes} {vote.totalVotes === 1 ? "vote" : "votes"}</span>
+          <span className="nums">{vote.totalVotes} suara</span>
           <span className="inline-flex items-center gap-1">
             <CalendarClock className="h-3 w-3" /> {formatDateShort(shownDeadline)}
           </span>

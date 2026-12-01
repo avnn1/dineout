@@ -4,24 +4,24 @@ import { LIMITS } from "./constants.js";
 const displayName = z
   .string()
   .trim()
-  .min(LIMITS.displayName.min, "Name must be at least 2 characters")
-  .max(LIMITS.displayName.max, "Name must be at most 100 characters");
+  .min(LIMITS.displayName.min, "Nama min. 2 karakter")
+  .max(LIMITS.displayName.max, "Nama maks. 100 karakter");
 
 const password = z
   .string()
-  .min(LIMITS.password.min, "Password must be at least 8 characters")
-  .max(LIMITS.password.max, "Password must be at most 72 characters");
+  .min(LIMITS.password.min, "Password min. 8 karakter")
+  .max(LIMITS.password.max, "Password maks. 72 karakter");
 
 export const usernameSchema = z
   .string()
   .trim()
   .toLowerCase()
-  .min(LIMITS.username.min, "Username must be at least 3 characters")
-  .max(LIMITS.username.max, "Username must be at most 50 characters")
-  .regex(/^[a-z0-9._-]+$/, "Username may only contain letters, numbers, dots, underscores, and dashes");
+  .min(LIMITS.username.min, "Username min. 3 karakter")
+  .max(LIMITS.username.max, "Username maks. 50 karakter")
+  .regex(/^[a-z0-9._-]+$/, "Username hanya boleh huruf, angka, titik, garis bawah, atau strip");
 
-export const emailSchema = z.string().trim().toLowerCase().email("Enter a valid email address");
-export const uuidSchema = z.string().uuid("Invalid ID");
+export const emailSchema = z.string().trim().toLowerCase().email("Format email tidak valid");
+export const uuidSchema = z.string().uuid("ID tidak valid");
 
 export const registerAdminSchema = z.object({
   email: emailSchema,
@@ -32,13 +32,13 @@ export type RegisterAdminInput = z.infer<typeof registerAdminSchema>;
 
 export const loginAdminSchema = z.object({
   email: emailSchema,
-  password: z.string().min(1, "Password is required"),
+  password: z.string().min(1, "Password wajib diisi"),
 });
 export type LoginAdminInput = z.infer<typeof loginAdminSchema>;
 
 export const loginMemberSchema = z.object({
   username: usernameSchema,
-  password: z.string().min(1, "Password is required"),
+  password: z.string().min(1, "Password wajib diisi"),
 });
 export type LoginMemberInput = z.infer<typeof loginMemberSchema>;
 
@@ -47,20 +47,20 @@ export const loginSchema = z.object({
     .string()
     .trim()
     .toLowerCase()
-    .min(1, "Email or username is required")
+    .min(1, "Email atau username wajib diisi")
     .refine(
       (value) =>
         value.includes("@")
           ? emailSchema.safeParse(value).success
           : usernameSchema.safeParse(value).success,
-      "Enter a valid email or username",
+      "Format email atau username tidak valid",
     ),
-  password: z.string().min(1, "Password is required"),
+  password: z.string().min(1, "Password wajib diisi"),
 });
 export type LoginInput = z.infer<typeof loginSchema>;
 
 export const changePasswordSchema = z.object({
-  currentPassword: z.string().min(1, "Current password is required"),
+  currentPassword: z.string().min(1, "Password sekarang wajib diisi"),
   newPassword: password,
 });
 export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;

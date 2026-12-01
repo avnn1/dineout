@@ -52,17 +52,21 @@ export interface BulkMemberInput {
   displayName: string;
 }
 
-export function useBulkMembers(groupId: string) {
+export function useBulkMembers(groupId?: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (members: BulkMemberInput[]) =>
       api.post<{ created: Array<{ userId: string; displayName: string; username: string }> }>(
-        `/groups/${groupId}/members/bulk`,
+        groupId ? `/groups/${groupId}/members/bulk` : "/groups/members/bulk",
         { members },
       ),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["group", groupId, "members"] });
-      queryClient.invalidateQueries({ queryKey: ["group", groupId] });
+      if (groupId) {
+        queryClient.invalidateQueries({ queryKey: ["group", groupId, "members"] });
+        queryClient.invalidateQueries({ queryKey: ["group", groupId] });
+      } else {
+        queryClient.invalidateQueries({ queryKey: ["group"] });
+      }
       queryClient.invalidateQueries({ queryKey: ["groups"] });
     },
   });

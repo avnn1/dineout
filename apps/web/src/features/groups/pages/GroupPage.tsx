@@ -35,22 +35,22 @@ export function GroupPage() {
         to="/"
         className="inline-flex items-center gap-1.5 text-[13px] text-muted-foreground hover:text-foreground"
       >
-        <ArrowLeft className="h-3.5 w-3.5" /> All dineouts
+        <ArrowLeft className="h-3.5 w-3.5" /> Semua grup
       </Link>
 
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
             <h1 className="truncate text-xl font-semibold tracking-tight">
-              {group.data?.group.name ?? "Loading…"}
+              {group.data?.group.name ?? "Memuat…"}
             </h1>
             {role ? <RoleBadge role={role} /> : null}
           </div>
           <p className="mt-1 flex items-center gap-3 text-[13px] text-muted-foreground">
             <span className="inline-flex items-center gap-1">
-              <UsersRound className="h-3.5 w-3.5" /> {group.data?.group.memberCount ?? 0} members
+              <UsersRound className="h-3.5 w-3.5" /> {group.data?.group.memberCount ?? 0} anggota
             </span>
-            <span className="nums">{group.data?.group.voteCount ?? 0} votes</span>
+            <span className="nums">{group.data?.group.voteCount ?? 0} voting</span>
           </p>
         </div>
 
@@ -71,14 +71,14 @@ export function GroupPage() {
       </div>
 
       {group.isError ? (
-        <FormError>Couldn’t load this group. Make sure you’re a member.</FormError>
+        <FormError>Gagal memuat grup. Pastikan kamu terdaftar sebagai anggota.</FormError>
       ) : null}
 
       <Tabs
         items={[
-          { value: "active", label: "Active", count: activeVotes.length },
-          { value: "history", label: "History", count: historyVotes.length },
-          { value: "members", label: "Members", count: group.data?.group.memberCount },
+          { value: "active", label: "Aktif", count: activeVotes.length },
+          { value: "history", label: "Riwayat", count: historyVotes.length },
+          { value: "members", label: "Anggota", count: group.data?.group.memberCount },
         ]}
         value={tab}
         onChange={(value) => setSearchParams(value === "active" ? {} : { tab: value })}
@@ -86,15 +86,15 @@ export function GroupPage() {
 
       {tab === "active" ? (
         votes.isLoading ? (
-          <LoadingBlock label="Loading votes" />
+          <LoadingBlock label="Memuat voting" />
         ) : activeVotes.length === 0 ? (
           <EmptyState
-            icon={<Badge variant="outline">Empty</Badge>}
-            title="No active votes"
+            icon={<Badge variant="outline">Kosong</Badge>}
+            title="Belum ada voting aktif"
             description={
               canManageVotes
-                ? "Create a vote with a voting deadline and an order deadline."
-                : "Wait for an admin or mod to start a new vote."
+                ? "Buat voting baru dan atur batas waktu pilih tempat."
+                : "Tunggu admin atau mod memulai voting baru."
             }
             action={
               canManageVotes ? (
@@ -117,9 +117,9 @@ export function GroupPage() {
 
       {tab === "history" ? (
         votes.isLoading ? (
-          <LoadingBlock label="Loading history" />
+          <LoadingBlock label="Memuat riwayat" />
         ) : historyVotes.length === 0 ? (
-          <EmptyState title="No history yet" description="Finished votes will show up here." />
+          <EmptyState title="Belum ada riwayat" description="Voting yang sudah selesai muncul di sini." />
         ) : (
           <div className="grid gap-3">
             {historyVotes.map((vote) => (

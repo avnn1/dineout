@@ -23,8 +23,8 @@ const optionSchema = z.object({
   name: z
     .string()
     .trim()
-    .min(LIMITS.storeName.min, "Place name must be at least 2 characters")
-    .max(LIMITS.storeName.max, "Place name must be at most 150 characters"),
+    .min(LIMITS.storeName.min, "Nama tempat min. 2 karakter")
+    .max(LIMITS.storeName.max, "Nama tempat maks. 150 karakter"),
   mapsUrl: mapsUrlSchema,
 });
 
@@ -32,8 +32,8 @@ const schema = z
   .object({
     options: z
       .array(optionSchema)
-      .min(2, "Add at least 2 places")
-      .max(10, "At most 10 places")
+      .min(2, "Minimal 2 tempat")
+      .max(10, "Maksimal 10 tempat")
       .superRefine((options, ctx) => {
         const seen = new Set<string>();
         options.forEach((option, index) => {
@@ -41,7 +41,7 @@ const schema = z
           if (seen.has(key)) {
             ctx.addIssue({
               code: z.ZodIssueCode.custom,
-              message: "Place names must be unique",
+              message: "Nama tempat tidak boleh sama",
               path: [index, "name"],
             });
           }
@@ -50,10 +50,10 @@ const schema = z
       }),
     voteDeadline: z
       .string()
-      .min(1, "Voting deadline is required")
+      .min(1, "Batas voting wajib diisi")
       .refine(
         (value) => new Date(fromJakartaInput(value)) > new Date(),
-        "Voting deadline must be in the future",
+        "Batas voting harus di masa depan",
       ),
   });
 
@@ -95,12 +95,12 @@ export function VoteFormPage() {
     }
   }, [isEdit, vote, form]);
 
-  const title = useMemo(() => (isEdit ? "Edit vote" : "New vote"), [isEdit]);
+  const title = useMemo(() => (isEdit ? "Edit voting" : "Buat voting baru"), [isEdit]);
 
-  if (isEdit && voteQuery.isLoading) return <LoadingBlock label="Loading vote" />;
+  if (isEdit && voteQuery.isLoading) return <LoadingBlock label="Memuat voting" />;
 
   if (role && !canManage) {
-    return <FormError>Only admins and mods can create or edit votes.</FormError>;
+    return <FormError>Hanya admin dan mod yang bisa buat atau ubah voting.</FormError>;
   }
 
   if (isEdit && vote && vote.status !== "open") {
@@ -110,9 +110,9 @@ export function VoteFormPage() {
           to={`/votes/${vote.id}`}
           className="inline-flex items-center gap-1.5 text-[13px] text-muted-foreground hover:text-foreground"
         >
-          <ArrowLeft className="h-3.5 w-3.5" /> Back to vote
+          <ArrowLeft className="h-3.5 w-3.5" /> Kembali
         </Link>
-        <FormError>The voting deadline has passed, so this vote can no longer be edited.</FormError>
+        <FormError>Batas voting sudah lewat, voting tidak bisa diubah lagi.</FormError>
       </div>
     );
   }
@@ -130,7 +130,7 @@ export function VoteFormPage() {
         { ...payload, options: hasVotes ? undefined : payload.options },
         {
           onSuccess: () => {
-            toast("Vote updated", { variant: "success" });
+            toast("Voting diperbarui", { variant: "success" });
             navigate(`/votes/${voteId}`);
           },
           onError: (err) => form.setError("root", { message: errorMessage(err) }),
@@ -139,7 +139,7 @@ export function VoteFormPage() {
     } else {
       createMutation.mutate(payload, {
         onSuccess: (data) => {
-          toast("Vote created", { variant: "success" });
+          toast("Voting dibuat", { variant: "success" });
           navigate(`/votes/${data.vote.id}`);
         },
         onError: (err) => form.setError("root", { message: errorMessage(err) }),
@@ -157,30 +157,27 @@ export function VoteFormPage() {
           to={voteId ? `/votes/${voteId}` : `/groups/${activeGroupId}`}
           className="inline-flex items-center gap-1.5 text-[13px] text-muted-foreground hover:text-foreground"
         >
-          <ArrowLeft className="h-3.5 w-3.5" /> Back
+          <ArrowLeft className="h-3.5 w-3.5" /> Kembali
         </Link>
         <h1 className="mt-2 text-xl font-semibold tracking-tight">{title}</h1>
         <p className="mt-1 text-[13px] text-muted-foreground">
-          Members pick one place before the voting deadline. The place with the most votes
-          automatically becomes the order place. On a tie, the vote is re-run with only the tied
-          places.
+          Anggota pilih satu tempat sebelum batas waktu. Suara terbanyak otomatis menang; kalau seri bisa voting ulang.
         </p>
       </div>
 
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <Store className="h-4 w-4 text-primary" /> Places
+            <Store className="h-4 w-4 text-primary" /> Daftar tempat
           </CardTitle>
           <p className="mt-0.5 text-[13px] text-muted-foreground">
-            Add at least 2 places. The menu is uploaded once the winning place is known.
+            Minimal 2 tempat. Menu diunggah setelah pemenang keluar.
           </p>
         </CardHeader>
         <CardBody className="space-y-3.5">
           {hasVotes ? (
             <div className="rounded-md border border-border bg-muted/40 px-3 py-2 text-[13px] text-muted-foreground">
-              Members have already started voting, so the place list can’t change. You can still
-              change the voting deadline.
+              Sudah ada suara masuk, daftar tempat dikunci. Batas waktu voting masih bisa diubah.
             </div>
           ) : null}
 
@@ -190,7 +187,7 @@ export function VoteFormPage() {
               <div key={field.id} className="rounded-md border border-border p-3">
                 <div className="mb-2 flex items-center justify-between">
                   <p className="text-2xs font-semibold uppercase tracking-wide text-muted-foreground">
-                    Place {index + 1}
+                    Tempat {index + 1}
                   </p>
                   {fields.length > 2 ? (
                     <Button
@@ -206,16 +203,16 @@ export function VoteFormPage() {
                   ) : null}
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <Field label="Place name" error={optionErrors?.name?.message}>
+                  <Field label="Nama tempat" error={optionErrors?.name?.message}>
                     <Input
-                      placeholder={index === 0 ? "Sari’s Rice Stall" : "Another place"}
+                      placeholder={index === 0 ? "Warung Nasi Bu Sari" : "Tempat lainnya"}
                       disabled={hasVotes}
                       {...form.register(`options.${index}.name`)}
                     />
                   </Field>
                   <Field
-                    label="Google Maps link"
-                    hint="Opens in the Maps app"
+                    label="Link Google Maps"
+                    hint="Dibuka di aplikasi Maps"
                     error={optionErrors?.mapsUrl?.message}
                   >
                     <div className="relative">
@@ -255,15 +252,14 @@ export function VoteFormPage() {
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <CalendarClock className="h-4 w-4 text-primary" /> Deadline
+            <CalendarClock className="h-4 w-4 text-primary" /> Batas waktu
           </CardTitle>
           <p className="mt-0.5 text-[13px] text-muted-foreground">
-            Asia/Jakarta time (WIB). After this deadline the winner is decided automatically. On a
-            tie, you can start a runoff.
+            Waktu WIB (Asia/Jakarta). Lewat jam ini pemenang ditentukan otomatis.
           </p>
         </CardHeader>
         <CardBody>
-          <Field label="Voting deadline" error={form.formState.errors.voteDeadline?.message}>
+          <Field label="Batas voting" error={form.formState.errors.voteDeadline?.message}>
             <Input
               type="datetime-local"
               {...form.register("voteDeadline")}

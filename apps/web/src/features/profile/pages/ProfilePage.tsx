@@ -23,7 +23,7 @@ export function ProfilePage() {
   const profileMutation = useMutation({
     mutationFn: (value: string) => api.patch("/profile", { displayName: value }),
     onSuccess: async () => {
-      toast("Name updated", { variant: "success" });
+      toast("Nama disimpan", { variant: "success" });
       await queryClient.invalidateQueries({ queryKey: ["me"] });
       await refresh();
     },
@@ -34,7 +34,7 @@ export function ProfilePage() {
     mutationFn: (values: { currentPassword: string; newPassword: string }) =>
       api.patch("/auth/password", values),
     onSuccess: async () => {
-      toast("Password updated", { description: "Other sessions have been signed out.", variant: "success" });
+      toast("Password diganti", { description: "Sesi di perangkat lain otomatis keluar.", variant: "success" });
       setPasswordForm({ currentPassword: "", newPassword: "" });
       await queryClient.invalidateQueries({ queryKey: ["me"] });
     },
@@ -45,7 +45,7 @@ export function ProfilePage() {
     setProfileError(null);
     const parsed = updateProfileSchema.safeParse({ displayName });
     if (!parsed.success) {
-      setProfileError(parsed.error.issues[0]?.message ?? "Invalid name");
+      setProfileError(parsed.error.issues[0]?.message ?? "Nama tidak valid");
       return;
     }
     profileMutation.mutate(parsed.data.displayName);
@@ -55,7 +55,7 @@ export function ProfilePage() {
     setPasswordError(null);
     const parsed = changePasswordSchema.safeParse(passwordForm);
     if (!parsed.success) {
-      setPasswordError(parsed.error.issues[0]?.message ?? "Invalid password");
+      setPasswordError(parsed.error.issues[0]?.message ?? "Password tidak valid");
       return;
     }
     passwordMutation.mutate(parsed.data);
@@ -66,9 +66,9 @@ export function ProfilePage() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-xl font-semibold tracking-tight">Profile & settings</h1>
+        <h1 className="text-xl font-semibold tracking-tight">Profil & pengaturan</h1>
         <p className="mt-1 text-[13px] text-muted-foreground">
-          Manage your account name and password.
+          Atur nama tampilan dan password akun.
         </p>
       </div>
 
@@ -91,10 +91,10 @@ export function ProfilePage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Display name</CardTitle>
+          <CardTitle>Nama tampilan</CardTitle>
         </CardHeader>
         <CardBody className="space-y-3">
-          <Field label="Name">
+          <Field label="Nama">
             <Input value={displayName} onChange={(event) => setDisplayName(event.target.value)} />
           </Field>
           <FormError>{profileError}</FormError>
@@ -108,13 +108,13 @@ export function ProfilePage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Change password</CardTitle>
+          <CardTitle>Ganti password</CardTitle>
           <p className="mt-0.5 text-[13px] text-muted-foreground">
-            All other sessions will be signed out after the password changes.
+            Sesi di perangkat lain akan keluar otomatis setelah ganti password.
           </p>
         </CardHeader>
         <CardBody className="grid gap-3 sm:grid-cols-2">
-          <Field label="Current password">
+          <Field label="Password sekarang">
             <PasswordInput
               autoComplete="current-password"
               value={passwordForm.currentPassword}
@@ -123,7 +123,7 @@ export function ProfilePage() {
               }
             />
           </Field>
-          <Field label="New password" hint="At least 8 characters">
+          <Field label="Password baru" hint="Minimal 8 karakter">
             <PasswordInput
               autoComplete="new-password"
               value={passwordForm.newPassword}

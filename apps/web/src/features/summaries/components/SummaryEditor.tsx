@@ -73,7 +73,7 @@ export function SummaryEditor({
         totalQty,
       }));
     if (cleaned.length === 0) {
-      setError("Add at least one item");
+      setError("Tambah minimal satu item");
       return;
     }
 
@@ -81,7 +81,7 @@ export function SummaryEditor({
     for (const item of cleaned) {
       const key = `${item.itemType}|${normalizeItemName(item.name)}`;
       if (seen.has(key)) {
-        setError(`Item "${item.name}" appears more than once`);
+        setError(`Item "${item.name}" duplikat`);
         return;
       }
       seen.add(key);
@@ -99,7 +99,7 @@ export function SummaryEditor({
               <div className="flex items-center justify-between border-b border-border px-3 py-2">
                 <span className="text-[13px] font-semibold">{ITEM_TYPE_LABEL[type]}</span>
                 <span className="nums text-2xs text-muted-foreground">
-                  {typeRows.reduce((sum, row) => sum + (Number(row.totalQty) || 0), 0)} servings
+                  {typeRows.reduce((sum, row) => sum + (Number(row.totalQty) || 0), 0)} porsi
                 </span>
               </div>
               <div className="space-y-2 p-3">
@@ -107,7 +107,7 @@ export function SummaryEditor({
                   <div key={row.key} className="flex items-center gap-1.5">
                     <Input
                       value={row.name}
-                      placeholder={`${ITEM_TYPE_LABEL[type]} name`}
+                      placeholder={`Nama ${ITEM_TYPE_LABEL[type].toLowerCase()}`}
                       onChange={(event) => update(row.key, { name: event.target.value })}
                     />
                     <Input
@@ -129,7 +129,7 @@ export function SummaryEditor({
                           return next.length ? next : [newRow("food")];
                         })
                       }
-                      aria-label="Remove item"
+                      aria-label="Hapus item"
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
@@ -142,7 +142,7 @@ export function SummaryEditor({
                   className="w-full"
                   onClick={() => setRows((prev) => [...prev, newRow(type)])}
                 >
-                  <Plus className="h-3.5 w-3.5" /> Add {ITEM_TYPE_LABEL[type].toLowerCase()}
+                  <Plus className="h-3.5 w-3.5" /> Add {type}
                 </Button>
               </div>
             </div>

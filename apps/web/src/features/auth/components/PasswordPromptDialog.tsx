@@ -38,8 +38,8 @@ export function PasswordPromptDialog({ open }: { open: boolean }) {
   const updateMutation = useMutation({
     mutationFn: (values: ChangePasswordInput) => api.patch("/auth/password", values),
     onSuccess: () => {
-      toast("Password updated", {
-        description: "Other sessions have been signed out.",
+      toast("Password diganti", {
+        description: "Sesi di perangkat lain otomatis keluar.",
         variant: "success",
       });
       markPromptHandled();
@@ -51,8 +51,8 @@ export function PasswordPromptDialog({ open }: { open: boolean }) {
     <Dialog
       open={open}
       onClose={dismiss}
-      title="Change your password"
-      description="Your account was created by an admin. Set your own password now, or skip to keep your current one. This reminder only appears once."
+      title="Ganti password dulu?"
+      description="Akun ini dibuatkan admin. Ganti password sekarang atau lewati. Pop-up ini cuma muncul sekali."
     >
       <form
         className="space-y-3.5"
@@ -62,24 +62,24 @@ export function PasswordPromptDialog({ open }: { open: boolean }) {
         })}
       >
         <Field
-          label="Current password"
+          label="Password sekarang"
           error={form.formState.errors.currentPassword?.message}
         >
           <PasswordInput
             autoFocus
             autoComplete="current-password"
-            placeholder="Current password"
+            placeholder="Password sekarang"
             {...form.register("currentPassword")}
           />
         </Field>
         <Field
-          label="New password"
-          hint="At least 8 characters"
+          label="Password baru"
+          hint="Min. 8 karakter"
           error={form.formState.errors.newPassword?.message}
         >
           <PasswordInput
             autoComplete="new-password"
-            placeholder="New password"
+            placeholder="Password baru"
             {...form.register("newPassword")}
           />
         </Field>

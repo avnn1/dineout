@@ -11,7 +11,7 @@ import { formatDateShort, initials } from "../../../lib/utils";
 export function OrdersPanel({ voteId, canRecap }: { voteId: string; canRecap: boolean }) {
   const query = useVoteOrders(voteId);
 
-  if (query.isLoading) return <LoadingBlock label="Loading orders" />;
+  if (query.isLoading) return <LoadingBlock label="Memuat pesanan" />;
   if (query.isError || !query.data) return null;
 
   const { orders, notOrdered, totals } = query.data;
@@ -21,12 +21,12 @@ export function OrdersPanel({ voteId, canRecap }: { voteId: string; canRecap: bo
       <CardHeader className="flex flex-row items-start justify-between gap-3">
         <div>
           <CardTitle className="flex items-center gap-2">
-            <ClipboardList className="h-4 w-4 text-primary" /> Orders in
+            <ClipboardList className="h-4 w-4 text-primary" /> Pesanan masuk
           </CardTitle>
           <p className="mt-0.5 text-[13px] text-muted-foreground">
-            <span className="nums">{totals.people} {totals.people === 1 ? "person" : "people"}</span> ordered ·{" "}
-            <span className="nums">{totals.foodItems}</span> food ·{" "}
-            <span className="nums">{totals.drinkItems}</span> drinks
+            <span className="nums">{totals.people} orang</span> pesan ·{" "}
+            <span className="nums">{totals.foodItems}</span> makanan ·{" "}
+            <span className="nums">{totals.drinkItems}</span> minuman
           </p>
         </div>
         {canRecap ? (
@@ -40,10 +40,10 @@ export function OrdersPanel({ voteId, canRecap }: { voteId: string; canRecap: bo
       <CardBody className="space-y-4">
         <div>
           <p className="mb-1.5 text-2xs font-semibold uppercase tracking-wide text-muted-foreground">
-            Not ordered · {notOrdered.length}
+            Belum pesan · {notOrdered.length}
           </p>
           {notOrdered.length === 0 ? (
-            <p className="text-[13px] text-success">Everyone has ordered.</p>
+            <p className="text-[13px] text-success">Semua anggota sudah pesan.</p>
           ) : (
             <div className="flex flex-wrap gap-1.5">
               {notOrdered.map((member) => (
@@ -58,8 +58,8 @@ export function OrdersPanel({ voteId, canRecap }: { voteId: string; canRecap: bo
 
         {orders.length === 0 ? (
           <EmptyState
-            title="No orders yet"
-            description="Orders show up here as soon as members save the form."
+            title="Belum ada pesanan"
+            description="Pesanan muncul di sini setelah anggota menyimpan form."
           />
         ) : (
           <div className="divide-y divide-border rounded-md border border-border">

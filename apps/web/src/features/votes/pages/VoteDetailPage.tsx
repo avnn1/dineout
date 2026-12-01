@@ -36,9 +36,9 @@ export function VoteDetailPage() {
   const [extendOpen, setExtendOpen] = useState(false);
 
   if (!voteId) return null;
-  if (voteQuery.isLoading) return <LoadingBlock label="Loading vote" />;
+  if (voteQuery.isLoading) return <LoadingBlock label="Memuat voting" />;
   if (voteQuery.isError || !voteQuery.data) {
-    return <FormError>Vote not found or you don’t have access.</FormError>;
+    return <FormError>Voting tidak ditemukan atau akses ditolak.</FormError>;
   }
 
   const { vote, role } = voteQuery.data;
@@ -57,7 +57,7 @@ export function VoteDetailPage() {
         to={`/groups/${vote.groupId}`}
         className="inline-flex items-center gap-1.5 text-[13px] text-muted-foreground hover:text-foreground"
       >
-        <ArrowLeft className="h-3.5 w-3.5" /> Back to group
+        <ArrowLeft className="h-3.5 w-3.5" /> Kembali ke grup
       </Link>
 
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -83,7 +83,7 @@ export function VoteDetailPage() {
             </span>
             {vote.orderDeadline ? (
               <span className="inline-flex items-center gap-1">
-                <Utensils className="h-3.5 w-3.5" /> Orders: {formatDate(vote.orderDeadline)}
+                <Utensils className="h-3.5 w-3.5" /> Order: {formatDate(vote.orderDeadline)}
               </span>
             ) : null}
           </div>
@@ -114,10 +114,10 @@ export function VoteDetailPage() {
               <p className="text-2xs uppercase tracking-wide text-muted-foreground">
                 {isOpen
                   ? vote.round > 1
-                    ? `Time left in round ${vote.round}`
-                    : "Time left to vote"
+                    ? `Sisa waktu putaran ${vote.round}`
+                    : "Sisa waktu voting"
                   : isOrdering
-                    ? "Time left to order"
+                    ? "Sisa waktu order"
                     : "Status"}
               </p>
               {isAdmin && showOrderPhase && vote.orderDeadline ? (
@@ -136,9 +136,9 @@ export function VoteDetailPage() {
               <p className="text-lg font-semibold">
                 {isPending
                   ? vote.needsRunoff
-                    ? "Tied vote"
-                    : "Waiting for menu"
-                  : "Voting closed"}
+                    ? "Suara seri"
+                    : "Tunggu menu"
+                  : "Voting selesai"}
               </p>
             ) : (
               <p className="nums text-lg font-semibold">
@@ -148,15 +148,15 @@ export function VoteDetailPage() {
             <p className="text-2xs text-muted-foreground">
               {isOpen
                 ? vote.round > 1
-                  ? "Pick one of the remaining places. The winner is decided automatically."
-                  : "Pick one place before the voting deadline. The winner is decided automatically."
+                  ? "Pilih tempat tersisa. Pemenang ditentukan otomatis."
+                  : "Pilih tempat sebelum batas voting. Pemenang ditentukan otomatis."
                 : isPending
                   ? vote.needsRunoff
-                    ? "The top places are still tied. An admin will start a runoff."
-                    : "Waiting for an admin to upload the winning place’s menu."
+                    ? "Suara masih seri. Admin akan buka putaran ulang."
+                    : "Menunggu admin unggah menu tempat terpilih."
                   : isOrdering
-                    ? "Orders can be changed until the order deadline."
-                    : "Orders and bills are locked."}
+                    ? "Pesanan masih bisa diubah sampai batas waktu order."
+                    : "Pesanan dan tagihan sudah dikunci."}
             </p>
           </CardBody>
         </Card>
@@ -167,11 +167,11 @@ export function VoteDetailPage() {
               <>
                 <div>
                   <p className="text-2xs uppercase tracking-wide text-muted-foreground">
-                    Votes in
+                    Suara masuk
                   </p>
                   <p className="nums mt-1 text-lg font-semibold">{vote.totalVotes}</p>
                   <p className="text-2xs text-muted-foreground">
-                    {vote.myOptionId ? "Your vote is saved" : "You haven’t voted yet"}
+                    {vote.myOptionId ? "Pilihan kamu tersimpan" : "Kamu belum memilih"}
                   </p>
                 </div>
                 {isPending && canManage ? (
@@ -193,11 +193,11 @@ export function VoteDetailPage() {
               <>
                 <div>
                   <p className="text-2xs uppercase tracking-wide text-muted-foreground">
-                    Orders in
+                    Pesanan masuk
                   </p>
                   <p className="nums mt-1 text-lg font-semibold">{vote.orderCount ?? 0}</p>
                   <p className="text-2xs text-muted-foreground">
-                    {vote.hasMyOrder ? "Your order is saved" : "You haven’t ordered yet"}
+                    {vote.hasMyOrder ? "Pesanan kamu tersimpan" : "Kamu belum pesan"}
                   </p>
                 </div>
                 {vote.orderCount && canManage ? (
@@ -229,12 +229,12 @@ export function VoteDetailPage() {
         ) : (
           <div className="rounded-md border border-dashed border-border bg-muted/30 px-4 py-6 text-center">
             <p className="text-[13px] font-medium">
-              {vote.needsRunoff ? "Tied vote, waiting for a runoff" : "Waiting for the admin’s menu"}
+              {vote.needsRunoff ? "Suara seri, tunggu voting ulang" : "Menunggu menu dari admin"}
             </p>
             <p className="mt-1 text-2xs text-muted-foreground">
               {vote.needsRunoff
-                ? "An admin will open a runoff for the tied places only."
-                : "The order form opens once an admin uploads the winning place’s menu."}
+                ? "Admin akan buka voting ulang khusus tempat yang seri."
+                : "Form order terbuka setelah admin unggah menu."}
             </p>
           </div>
         )
@@ -255,7 +255,7 @@ export function VoteDetailPage() {
               <a href={vote.menuImageUrl} target="_blank" rel="noreferrer" className="block">
                 <img
                   src={vote.menuImageUrl}
-                  alt={`Menu at ${vote.storeName}`}
+                  alt={`Menu ${vote.storeName}`}
                   className="max-h-96 w-full rounded-md border border-border bg-muted/30 object-contain"
                 />
               </a>
@@ -271,17 +271,17 @@ export function VoteDetailPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Order form</CardTitle>
+          <CardTitle>Form pesanan</CardTitle>
           <p className="mt-0.5 text-[13px] text-muted-foreground">
             {isOpen
-              ? "The form opens after the voting deadline and once the menu is uploaded."
+              ? "Form dibuka setelah voting selesai dan menu diunggah."
               : isPending
                 ? vote.needsRunoff
-                  ? "A runoff runs first. The form opens once a winner is found and the menu is uploaded."
-                  : "The form opens once an admin uploads the winning place’s menu."
+                  ? "Voting ulang jalan dulu. Form dibuka setelah pemenang dapat dan menu diunggah."
+                  : "Form dibuka setelah admin unggah menu."
                 : isOrdering
-                  ? "Enter item names as they appear on the menu, set quantities, and add notes if needed."
-                  : "The order deadline has passed. Orders are locked."}
+                  ? "Tulis nama menu sesuai daftar, atur jumlah, dan tambah catatan kalau perlu."
+                  : "Batas order sudah lewat. Pesanan dikunci."}
           </p>
         </CardHeader>
         <CardBody>
@@ -289,28 +289,28 @@ export function VoteDetailPage() {
             <div className="rounded-md border border-dashed border-border bg-muted/30 px-4 py-6 text-center">
               <p className="text-[13px] font-medium">
                 {isOpen
-                  ? "Voting is still open"
+                  ? "Voting masih jalan"
                   : vote.needsRunoff
-                    ? "Waiting for the runoff"
-                    : "Menu not uploaded yet"}
+                    ? "Tunggu voting ulang"
+                    : "Menu belum diunggah"}
               </p>
               <p className="mt-1 text-2xs text-muted-foreground">
                 {isOpen
-                  ? `The order form opens after ${formatDate(vote.voteDeadline)} and once the menu is uploaded.`
+                  ? `Form dibuka setelah ${formatDate(vote.voteDeadline)} dan menu diunggah.`
                   : vote.needsRunoff
-                    ? "The order form opens after the runoff ends and the menu is uploaded."
-                    : "An admin will upload the menu once the winning place is decided."}
+                    ? "Form dibuka setelah voting ulang selesai dan menu diunggah."
+                    : "Admin akan unggah menu setelah pemenang terpilih."}
               </p>
             </div>
           ) : (
             <div className="space-y-4">
               {isClosed ? (
                 myOrder.isLoading ? (
-                  <LoadingBlock label="Loading your order" />
+                  <LoadingBlock label="Memuat pesanan" />
                 ) : myOrder.data?.order ? (
                   <div className="rounded-md border border-border">
                     <div className="flex items-center justify-between border-b border-border px-3 py-2">
-                      <span className="text-[13px] font-semibold">Your order</span>
+                      <span className="text-[13px] font-semibold">Pesanan kamu</span>
                       <Badge variant="outline">{formatDate(myOrder.data.order.updatedAt)}</Badge>
                     </div>
                     <div className="divide-y divide-border">
@@ -339,14 +339,14 @@ export function VoteDetailPage() {
                   </div>
                 ) : (
                   <div className="rounded-md border border-dashed border-border bg-muted/30 px-4 py-6 text-center">
-                    <p className="text-[13px] font-medium">You didn’t place an order</p>
+                    <p className="text-[13px] font-medium">Kamu belum pesan</p>
                     <p className="mt-1 text-2xs text-muted-foreground">
-                      The order deadline passed before you saved an order.
+                      Batas waktu order sudah lewat sebelum kamu simpan pesanan.
                     </p>
                   </div>
                 )
               ) : myOrder.isLoading ? (
-                <LoadingBlock label="Loading your order" />
+                <LoadingBlock label="Memuat pesanan" />
               ) : (
                 <OrderForm
                   voteId={vote.id}

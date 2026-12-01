@@ -10,7 +10,7 @@ import { toast } from "../../../lib/store";
 import { useCreateGroup } from "../queries";
 
 const schema = z.object({
-  name: z.string().trim().min(2, "Dineout name must be at least 2 characters").max(100),
+  name: z.string().trim().min(2, "Nama grup min. 2 karakter").max(100),
 });
 type Values = z.infer<typeof schema>;
 
@@ -29,8 +29,8 @@ export function CreateGroupDialog({ open, onClose }: { open: boolean; onClose: (
     <Dialog
       open={open}
       onClose={close}
-      title="New dineout"
-      description="Existing members from your previous dineouts are included automatically."
+      title="Buat grup baru"
+      description="Anggota dari grup sebelumnya otomatis masuk ke sini."
     >
       <form
         className="space-y-3.5"
@@ -40,7 +40,7 @@ export function CreateGroupDialog({ open, onClose }: { open: boolean; onClose: (
             { name: values.name },
             {
               onSuccess: () => {
-                toast("Dineout created", { variant: "success" });
+                toast("Grup dibuat", { variant: "success" });
                 close();
               },
               onError: (err) => setError(errorMessage(err)),
@@ -48,8 +48,8 @@ export function CreateGroupDialog({ open, onClose }: { open: boolean; onClose: (
           );
         })}
       >
-        <Field label="Dineout name" error={form.formState.errors.name?.message}>
-          <Input autoFocus placeholder="e.g. Wednesday Lunch" {...form.register("name")} />
+        <Field label="Nama grup" error={form.formState.errors.name?.message}>
+          <Input autoFocus placeholder="cth. Makan Siang Rabu" {...form.register("name")} />
         </Field>
         <FormError>{error}</FormError>
         <div className="flex justify-end gap-2 pt-1">

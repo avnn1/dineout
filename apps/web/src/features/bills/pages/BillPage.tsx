@@ -112,7 +112,7 @@ function BillBuilder({ summaryId }: { summaryId: string }) {
   const submit = () => {
     setError(null);
     if (prices.some((row) => row.price < 0 || !Number.isFinite(row.price))) {
-      setError("Invalid price");
+      setError("Harga tidak valid");
       return;
     }
     const payload = {
@@ -130,15 +130,15 @@ function BillBuilder({ summaryId }: { summaryId: string }) {
 
     createBill.mutate(payload, {
       onSuccess: (data) => {
-        toast("Bill created", { variant: "success" });
+        toast("Tagihan dibuat", { variant: "success" });
         navigate(`/bills/${data.bill.id}`);
       },
       onError: (err) => setError(errorMessage(err)),
     });
   };
 
-  if (summaryQuery.isLoading) return <LoadingBlock label="Loading recap" />;
-  if (summaryQuery.isError || !summary) return <FormError>Recap not found.</FormError>;
+  if (summaryQuery.isLoading) return <LoadingBlock label="Memuat rekap" />;
+  if (summaryQuery.isError || !summary) return <FormError>Rekap tidak ditemukan.</FormError>;
 
   return (
     <div className="space-y-5">
@@ -146,24 +146,23 @@ function BillBuilder({ summaryId }: { summaryId: string }) {
         to={`/votes/${summary.voteId}/summary`}
         className="inline-flex items-center gap-1.5 text-[13px] text-muted-foreground hover:text-foreground"
       >
-        <ArrowLeft className="h-3.5 w-3.5" /> Back to recap
+        <ArrowLeft className="h-3.5 w-3.5" /> Kembali ke rekap
       </Link>
 
       <div>
         <h1 className="flex items-center gap-2 text-xl font-semibold tracking-tight">
-          <Receipt className="h-5 w-5 text-primary" /> Create bill
+          <Receipt className="h-5 w-5 text-primary" /> Buat tagihan
         </h1>
         <p className="mt-1 text-[13px] text-muted-foreground">
-          Enter a price per item, then a subsidy per member. A food subsidy only reduces the food
-          total; any leftover subsidy is forfeited.
+          Isi harga per menu, lalu subsidi per orang. Subsidi makanan hanya memotong total makanan (sisa hangus).
         </p>
       </div>
 
       <Card>
         <CardHeader>
-          <CardTitle>Item prices</CardTitle>
+          <CardTitle>Harga menu</CardTitle>
           <p className="mt-0.5 text-[13px] text-muted-foreground">
-            <span className="nums">{prices.length}</span> {prices.length === 1 ? "item" : "items"} from the manual recap.
+            <span className="nums">{prices.length}</span> item dari rekap.
           </p>
         </CardHeader>
         <CardBody className="space-y-3">
@@ -181,7 +180,7 @@ function BillBuilder({ summaryId }: { summaryId: string }) {
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-[13px]">{row.name}</p>
                         {row.extra ? (
-                          <p className="text-2xs text-amber-700">Added from raw orders</p>
+                          <p className="text-2xs text-amber-700">Ditambahkan dari pesanan</p>
                         ) : null}
                       </div>
                       <div className="relative w-36 shrink-0">
@@ -208,23 +207,23 @@ function BillBuilder({ summaryId }: { summaryId: string }) {
             );
           })}
           {prices.length === 0 ? (
-            <p className="text-[13px] text-muted-foreground">The recap has no items.</p>
+            <p className="text-[13px] text-muted-foreground">Rekap masih kosong.</p>
           ) : null}
         </CardBody>
       </Card>
 
       <Card>
         <CardHeader>
-          <CardTitle>Subsidy per member</CardTitle>
+          <CardTitle>Subsidi per anggota</CardTitle>
           <p className="mt-0.5 text-[13px] text-muted-foreground">
-            Leave empty if there’s no subsidy. It can’t exceed the category total.
+            Kosongkan jika tidak ada subsidi.
           </p>
         </CardHeader>
         <CardBody>
           {ordersQuery.isLoading ? (
-            <LoadingBlock label="Loading members" />
+            <LoadingBlock label="Memuat anggota" />
           ) : !ordersQuery.data?.orders.length ? (
-            <EmptyState title="No orders yet" description="A bill needs member orders." />
+            <EmptyState title="Belum ada pesanan" description="Tagihan butuh pesanan anggota." />
           ) : (
             <div className="divide-y divide-border rounded-md border border-border">
               {ordersQuery.data.orders.map((order) => (
@@ -232,10 +231,10 @@ function BillBuilder({ summaryId }: { summaryId: string }) {
                   <div className="min-w-0">
                     <p className="truncate text-[13px] font-medium">{order.displayName}</p>
                     <p className="text-2xs text-muted-foreground">
-                      {order.items.length} {order.items.length === 1 ? "order item" : "order items"}
+                      {order.items.length} item
                     </p>
                   </div>
-                  <Field label="Food subsidy">
+                  <Field label="Subsidi makan">
                     <Input
                       type="number"
                       min={0}
@@ -247,7 +246,7 @@ function BillBuilder({ summaryId }: { summaryId: string }) {
                       onChange={(event) => updateSubsidy(order.userId, "food", event.target.value)}
                     />
                   </Field>
-                  <Field label="Drink subsidy">
+                  <Field label="Subsidi minum">
                     <Input
                       type="number"
                       min={0}
@@ -290,13 +289,13 @@ function BillDetail({ billId }: { billId: string }) {
 
   const text = useMemo(() => (bill ? billToText(bill) : ""), [bill]);
 
-  if (query.isLoading) return <LoadingBlock label="Loading bill" />;
-  if (query.isError || !bill) return <FormError>Bill not found.</FormError>;
+  if (query.isLoading) return <LoadingBlock label="Memuat tagihan" />;
+  if (query.isError || !bill) return <FormError>Tagihan tidak ditemukan.</FormError>;
 
   const handleCopy = async () => {
     await copyText(text);
     setCopied(true);
-    toast("Bill copied", { variant: "success" });
+    toast("Tagihan disalin", { variant: "success" });
     window.setTimeout(() => setCopied(false), 2000);
   };
 
@@ -310,11 +309,11 @@ function BillDetail({ billId }: { billId: string }) {
         cacheBust: true,
       });
       const link = document.createElement("a");
-      link.download = `bill-${bill.storeName.toLowerCase().replace(/\s+/g, "-")}.png`;
+      link.download = `tagihan-${bill.storeName.toLowerCase().replace(/\s+/g, "-")}.png`;
       link.href = dataUrl;
       link.click();
     } catch {
-      toast("Couldn’t create the image", { variant: "error" });
+      toast("Gagal membuat gambar", { variant: "error" });
     } finally {
       setDownloading(false);
     }
@@ -326,13 +325,13 @@ function BillDetail({ billId }: { billId: string }) {
         to={`/votes/${bill.voteId}/summary`}
         className="inline-flex items-center gap-1.5 text-[13px] text-muted-foreground hover:text-foreground"
       >
-        <ArrowLeft className="h-3.5 w-3.5" /> Back to recap
+        <ArrowLeft className="h-3.5 w-3.5" /> Kembali ke rekap
       </Link>
 
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="flex items-center gap-2 text-xl font-semibold tracking-tight">
-            <Receipt className="h-5 w-5 text-primary" /> Bill
+            <Receipt className="h-5 w-5 text-primary" /> Tagihan
           </h1>
           <p className="mt-1 text-[13px] text-muted-foreground">
             {bill.storeName} · {formatDate(bill.createdAt)}
@@ -351,7 +350,7 @@ function BillDetail({ billId }: { billId: string }) {
 
       {bill.warnings.length > 0 ? (
         <div className="rounded-md border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-[13px] text-amber-800">
-          <p className="font-medium">Calculation notes</p>
+          <p className="font-medium">Catatan hitungan</p>
           <ul className="mt-1 list-disc space-y-0.5 pl-4">
             {bill.warnings.map((warning, index) => (
               <li key={index}>{warning.message}</li>
@@ -368,7 +367,7 @@ function BillDetail({ billId }: { billId: string }) {
               <p className="text-base font-semibold tracking-tight">{bill.storeName}</p>
             </div>
             <div className="text-right">
-              <p className="text-2xs text-muted-foreground">Bill total</p>
+              <p className="text-2xs text-muted-foreground">Total tagihan</p>
               <p className="nums text-lg font-semibold">{formatRupiah(bill.totals.payable)}</p>
             </div>
           </div>
@@ -388,8 +387,8 @@ function BillDetail({ billId }: { billId: string }) {
                 <div className="mt-2 grid grid-cols-2 gap-2">
                   {(
                     [
-                      { label: "Food", total: user.foodTotal, subsidy: user.foodSubsidy, payable: user.foodPayable },
-                      { label: "Drinks", total: user.drinkTotal, subsidy: user.drinkSubsidy, payable: user.drinkPayable },
+                      { label: "Makanan", total: user.foodTotal, subsidy: user.foodSubsidy, payable: user.foodPayable },
+                      { label: "Minuman", total: user.drinkTotal, subsidy: user.drinkSubsidy, payable: user.drinkPayable },
                     ] as const
                   ).map((group) => (
                     <div key={group.label} className="rounded border border-border bg-muted/20 px-2 py-1.5">
@@ -399,7 +398,7 @@ function BillDetail({ billId }: { billId: string }) {
                         <p className="nums text-2xs text-success">−{formatRupiah(group.subsidy)}</p>
                       ) : null}
                       <p className="nums mt-0.5 border-t border-border pt-0.5 text-2xs text-muted-foreground">
-                        Pay <span className="font-medium text-foreground">{formatRupiah(group.payable)}</span>
+                        Bayar <span className="font-medium text-foreground">{formatRupiah(group.payable)}</span>
                       </p>
                     </div>
                   ))}
@@ -416,13 +415,13 @@ function BillDetail({ billId }: { billId: string }) {
             <table className="w-full min-w-[640px] text-left text-[13px]">
               <thead>
                 <tr className="border-b border-border bg-muted/50 text-2xs uppercase tracking-wide text-muted-foreground">
-                  <th className="px-4 py-2 font-medium">Member</th>
-                  <th className="px-2 py-2 text-right font-medium">Food</th>
-                  <th className="px-2 py-2 text-right font-medium">Subsidy</th>
-                  <th className="px-2 py-2 text-right font-medium">Pay</th>
-                  <th className="px-2 py-2 text-right font-medium">Drinks</th>
-                  <th className="px-2 py-2 text-right font-medium">Subsidy</th>
-                  <th className="px-2 py-2 text-right font-medium">Pay</th>
+                  <th className="px-4 py-2 font-medium">Anggota</th>
+                  <th className="px-2 py-2 text-right font-medium">Makan</th>
+                  <th className="px-2 py-2 text-right font-medium">Subsidi</th>
+                  <th className="px-2 py-2 text-right font-medium">Bayar</th>
+                  <th className="px-2 py-2 text-right font-medium">Minum</th>
+                  <th className="px-2 py-2 text-right font-medium">Subsidi</th>
+                  <th className="px-2 py-2 text-right font-medium">Bayar</th>
                   <th className="px-4 py-2 text-right font-medium">Total</th>
                 </tr>
               </thead>
@@ -481,16 +480,15 @@ function BillDetail({ billId }: { billId: string }) {
             </table>
           </div>
           <div className="flex items-center gap-2 border-t border-border px-4 py-2.5 text-2xs text-muted-foreground">
-            <UsersRound className="h-3 w-3" /> <span className="nums">{bill.users.length}</span>{" "}
-            {bill.users.length === 1 ? "member" : "members"} ·
-            <span> subsidies never move between categories</span>
+            <UsersRound className="h-3 w-3" /> <span className="nums">{bill.users.length}</span> anggota ·
+            <span> subsidi tidak pindah kategori</span>
           </div>
         </Card>
       </div>
 
       <Card>
         <CardHeader>
-          <CardTitle>Item prices</CardTitle>
+          <CardTitle>Daftar harga</CardTitle>
         </CardHeader>
         <CardBody className="flex flex-wrap gap-1.5">
           {bill.prices.map((price) => (
@@ -512,20 +510,20 @@ function BillDetail({ billId }: { billId: string }) {
 
 function billToText(bill: BillResponse): string {
   const lines: string[] = [];
-  lines.push(`Bill — ${bill.storeName}`);
-  lines.push(new Date(bill.createdAt).toLocaleString("en-US", { timeZone: "Asia/Jakarta" }));
+  lines.push(`Tagihan — ${bill.storeName}`);
+  lines.push(new Date(bill.createdAt).toLocaleString("id-ID", { timeZone: "Asia/Jakarta" }));
   lines.push("");
   for (const user of bill.users) {
     lines.push(user.displayName + (user.username ? ` (@${user.username})` : ""));
-    lines.push(`  Food    : ${formatRupiah(user.foodTotal)}`);
-    if (user.foodSubsidy > 0) lines.push(`  Subsidy : -${formatRupiah(user.foodSubsidy)}`);
-    lines.push(`  Pay     : ${formatRupiah(user.foodPayable)}`);
-    lines.push(`  Drinks  : ${formatRupiah(user.drinkTotal)}`);
-    if (user.drinkSubsidy > 0) lines.push(`  Subsidy : -${formatRupiah(user.drinkSubsidy)}`);
-    lines.push(`  Pay     : ${formatRupiah(user.drinkPayable)}`);
+    lines.push(`  Makan   : ${formatRupiah(user.foodTotal)}`);
+    if (user.foodSubsidy > 0) lines.push(`  Subsidi : -${formatRupiah(user.foodSubsidy)}`);
+    lines.push(`  Bayar   : ${formatRupiah(user.foodPayable)}`);
+    lines.push(`  Minum   : ${formatRupiah(user.drinkTotal)}`);
+    if (user.drinkSubsidy > 0) lines.push(`  Subsidi : -${formatRupiah(user.drinkSubsidy)}`);
+    lines.push(`  Bayar   : ${formatRupiah(user.drinkPayable)}`);
     lines.push(`  TOTAL   : ${formatRupiah(user.payable)}`);
     lines.push("");
   }
-  lines.push(`Grand total: ${formatRupiah(bill.totals.payable)}`);
+  lines.push(`Total semua: ${formatRupiah(bill.totals.payable)}`);
   return lines.join("\n");
 }

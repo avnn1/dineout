@@ -109,7 +109,7 @@ router.post("/login", loginLimiter, async (req, res, next) => {
       : await authenticateMemberByUsername(input.identifier, input.password);
 
     if (!result) {
-      throw unauthorized("Incorrect email/username or password");
+      throw unauthorized("Email/username atau password salah");
     }
 
     await issueSession(res, result.user, result.session);
@@ -197,7 +197,7 @@ router.patch("/password", requireAuth, async (req, res, next) => {
     const input = changePasswordSchema.parse(req.body);
     const user = req.currentUser!;
     const ok = await bcrypt.compare(input.currentPassword, user.passwordHash);
-    if (!ok) throw unauthorized("Current password is incorrect");
+    if (!ok) throw unauthorized("Password sekarang salah");
 
     await prisma.user.update({
       where: { id: user.id },

@@ -23,10 +23,10 @@ export function MembersTab({ groupId, canManage }: { groupId: string; canManage:
   const [error, setError] = useState<string | null>(null);
   const [removeError, setRemoveError] = useState<string | null>(null);
 
-  if (members.isLoading) return <LoadingBlock label="Loading members" />;
+  if (members.isLoading) return <LoadingBlock label="Memuat anggota" />;
 
   if (!members.data || members.data.members.length === 0) {
-    return <EmptyState title="No members yet" description="Add member accounts with the button above." />;
+    return <EmptyState title="Belum ada anggota" description="Klik tombol di atas untuk menambah anggota." />;
   }
 
   return (
@@ -42,7 +42,7 @@ export function MembersTab({ groupId, canManage }: { groupId: string; canManage:
               <RoleBadge role={member.role} />
             </div>
             <p className="mt-0.5 truncate text-2xs text-muted-foreground">
-              {member.username ? `@${member.username}` : member.email ?? "admin account"}
+              {member.username ? `@${member.username}` : member.email ?? "akun admin"}
             </p>
           </div>
 
@@ -51,15 +51,15 @@ export function MembersTab({ groupId, canManage }: { groupId: string; canManage:
               <Button
                 variant="ghost"
                 size="icon"
-                aria-label={member.role === "mod" ? "Remove mod" : "Make mod"}
-                title={member.role === "mod" ? "Remove mod" : "Make mod"}
+                aria-label={member.role === "mod" ? "Hapus mod" : "Jadikan mod"}
+                title={member.role === "mod" ? "Hapus mod" : "Jadikan mod"}
                 disabled={roleMutation.isPending}
                 onClick={() =>
                   roleMutation.mutate(
                     { userId: member.userId, role: member.role === "mod" ? "member" : "mod" },
                     {
                       onSuccess: () =>
-                        toast(member.role === "mod" ? "Mod role removed" : "Mod role granted", {
+                        toast(member.role === "mod" ? "Role mod dicabut" : "Dijadikan mod", {
                           variant: "success",
                         }),
                       onError: (err) => toast(errorMessage(err), { variant: "error" }),
@@ -90,8 +90,8 @@ export function MembersTab({ groupId, canManage }: { groupId: string; canManage:
                 variant="ghost"
                 size="icon"
                 className="text-muted-foreground hover:text-destructive"
-                aria-label="Remove member"
-                title="Remove member"
+                aria-label="Hapus anggota"
+                title="Hapus anggota"
                 onClick={() => {
                   setRemoveTarget(member);
                   setRemoveAll(true);
@@ -109,7 +109,7 @@ export function MembersTab({ groupId, canManage }: { groupId: string; canManage:
         open={Boolean(resetTarget)}
         onClose={() => setResetTarget(null)}
         title="Reset password"
-        description={resetTarget ? `Set a new password for ${resetTarget.displayName}.` : undefined}
+        description={resetTarget ? `Atur password baru untuk ${resetTarget.displayName}.` : undefined}
       >
         <form
           className="space-y-3.5"
@@ -121,7 +121,7 @@ export function MembersTab({ groupId, canManage }: { groupId: string; canManage:
               { userId: resetTarget.userId, newPassword },
               {
                 onSuccess: () => {
-                  toast("Password updated", { variant: "success" });
+                  toast("Password direset", { variant: "success" });
                   setResetTarget(null);
                 },
                 onError: (err) => setError(errorMessage(err)),
@@ -129,16 +129,16 @@ export function MembersTab({ groupId, canManage }: { groupId: string; canManage:
             );
           }}
         >
-          <Field label="New password" hint="At least 8 characters">
+          <Field label="Password baru" hint="Min. 8 karakter">
             <Input
               type="text"
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
-              placeholder="New password"
+              placeholder="Password baru"
             />
           </Field>
           {newPassword.length > 0 && newPassword.length < 8 ? (
-            <FormError>Password must be at least 8 characters</FormError>
+            <FormError>Password minimal 8 karakter</FormError>
           ) : (
             <FormError>{error}</FormError>
           )}
@@ -156,10 +156,10 @@ export function MembersTab({ groupId, canManage }: { groupId: string; canManage:
       <Dialog
         open={Boolean(removeTarget)}
         onClose={() => setRemoveTarget(null)}
-        title="Remove member"
+        title="Hapus anggota"
         description={
           removeTarget
-            ? `Remove ${removeTarget.displayName}${removeTarget.username ? ` (@${removeTarget.username})` : ""}?`
+            ? `Keluarkan ${removeTarget.displayName}${removeTarget.username ? ` (@${removeTarget.username})` : ""}?`
             : undefined
         }
       >
@@ -174,7 +174,7 @@ export function MembersTab({ groupId, canManage }: { groupId: string; canManage:
               {
                 onSuccess: () => {
                   toast(
-                    removeAll ? "Member removed from all dineouts" : "Member removed from this dineout",
+                    removeAll ? "Dihapus dari semua grup" : "Dihapus dari grup ini",
                     { variant: "success" },
                   );
                   setRemoveTarget(null);
@@ -192,9 +192,9 @@ export function MembersTab({ groupId, canManage }: { groupId: string; canManage:
               onChange={(event) => setRemoveAll(event.target.checked)}
             />
             <span>
-              <span className="font-medium text-foreground">Remove from all my dineouts</span>
+              <span className="font-medium text-foreground">Hapus dari semua grup saya</span>
               <span className="mt-0.5 block text-2xs text-muted-foreground">
-                Keeps them out of future dineouts too. Uncheck to remove only from this dineout.
+                Tidak akan ikut lagi ke grup baru. Hapus centang kalau hanya untuk grup ini.
               </span>
             </span>
           </label>
@@ -213,7 +213,7 @@ export function MembersTab({ groupId, canManage }: { groupId: string; canManage:
       <div className="flex items-center gap-2 bg-muted/40 px-4 py-2.5">
         <Badge variant="outline">Info</Badge>
         <p className="text-2xs text-muted-foreground">
-          Mods can create and edit votes. Only admins can create bills.
+          Mod bisa buat & ubah voting. Hanya admin yang bisa buat tagihan.
         </p>
       </div>
     </div>

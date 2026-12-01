@@ -1,7 +1,7 @@
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
 import { formatInTimeZone } from "date-fns-tz";
-import { enUS as localeEn } from "date-fns/locale";
+import { id as localeId } from "date-fns/locale";
 import { TIMEZONE, formatRupiah } from "@dineout/shared";
 
 export function cn(...inputs: ClassValue[]) {
@@ -12,17 +12,17 @@ export { formatRupiah, TIMEZONE };
 
 export function formatDate(iso: string | null | undefined): string {
   if (!iso) return "—";
-  return formatInTimeZone(new Date(iso), TIMEZONE, "MMM d, yyyy · HH:mm", { locale: localeEn });
+  return formatInTimeZone(new Date(iso), TIMEZONE, "d MMM yyyy · HH:mm", { locale: localeId });
 }
 
 export function formatDateShort(iso: string | null | undefined): string {
   if (!iso) return "—";
-  return formatInTimeZone(new Date(iso), TIMEZONE, "MMM d, HH:mm", { locale: localeEn });
+  return formatInTimeZone(new Date(iso), TIMEZONE, "d MMM, HH:mm", { locale: localeId });
 }
 
 export function formatDateOnly(iso: string | null | undefined): string {
   if (!iso) return "—";
-  return formatInTimeZone(new Date(iso), TIMEZONE, "MMM d, yyyy", { locale: localeEn });
+  return formatInTimeZone(new Date(iso), TIMEZONE, "d MMM yyyy", { locale: localeId });
 }
 
 export function toJakartaInput(iso: string | null | undefined): string {
@@ -69,8 +69,8 @@ export function countdown(target: string, now = Date.now()): CountdownParts {
       hours: 0,
       minutes: 0,
       seconds: 0,
-      label: "Ended",
-      shortLabel: "Ended",
+      label: "Berakhir",
+      shortLabel: "Berakhir",
     };
   }
   const seconds = Math.floor(diff / 1000);
@@ -79,12 +79,12 @@ export function countdown(target: string, now = Date.now()): CountdownParts {
   const minutes = Math.floor((seconds % 3600) / 60);
   const rest = seconds % 60;
   const parts = [
-    days > 0 ? `${days}d` : null,
-    `${String(hours).padStart(2, "0")}h`,
+    days > 0 ? `${days}h` : null,
+    `${String(hours).padStart(2, "0")}j`,
     `${String(minutes).padStart(2, "0")}m`,
-    days === 0 ? `${String(rest).padStart(2, "0")}s` : null,
+    days === 0 ? `${String(rest).padStart(2, "0")}d` : null,
   ].filter(Boolean);
-  const shortLabel = days > 0 ? `${days}d ${hours}h` : `${hours}h ${String(minutes).padStart(2, "0")}m`;
+  const shortLabel = days > 0 ? `${days}h ${hours}j` : `${hours}j ${String(minutes).padStart(2, "0")}m`;
   return {
     expired: false,
     days,
@@ -114,7 +114,7 @@ export function hostOf(url: string): string {
 }
 
 export function pluralPeople(count: number): string {
-  return `${count} ${count === 1 ? "person" : "people"}`;
+  return `${count} orang`;
 }
 
 export async function copyText(text: string): Promise<void> {

@@ -23,7 +23,7 @@ export function BulkMembersDialog({
 }: {
   open: boolean;
   onClose: () => void;
-  groupId: string;
+  groupId?: string;
 }) {
   const [rows, setRows] = useState<Row[]>([emptyRow()]);
   const [error, setError] = useState<string | null>(null);
@@ -35,7 +35,7 @@ export function BulkMembersDialog({
 
   const addRow = () => {
     if (rows.length >= 50) {
-      setError("At most 50 accounts per batch");
+      setError("Maksimal 50 akun sekali tambah");
       return;
     }
     setRows((prev) => [...prev, emptyRow()]);
@@ -57,14 +57,14 @@ export function BulkMembersDialog({
     for (const [index, row] of rows.entries()) {
       const result = bulkMemberRowSchema.safeParse(row);
       if (!result.success) {
-        setError(`Row ${index + 1}: ${result.error.issues[0]?.message ?? "is invalid"}`);
+        setError(`Baris ${index + 1}: ${result.error.issues[0]?.message ?? "data tidak valid"}`);
         return;
       }
       parsed.push(result.data);
     }
     mutation.mutate(parsed, {
       onSuccess: (data) => {
-        toast(`${data.created.length} ${data.created.length === 1 ? "account" : "accounts"} created`, { variant: "success" });
+        toast(`${data.created.length} akun dibuat`, { variant: "success" });
         close();
       },
       onError: (err) => setError(errorMessage(err)),
@@ -75,13 +75,17 @@ export function BulkMembersDialog({
     <Dialog
       open={open}
       onClose={close}
-      title="Add member accounts"
-      description="Usernames are unique within this group. Passwords need at least 8 characters."
+      title={groupId ? "Tambah akun anggota" : "Tambah user"}
+      description={
+        groupId
+          ? "Username unik per grup. Password min. 8 karakter."
+          : "User otomatis masuk ke semua grup dineout kamu. Password min. 8 karakter."
+      }
       className="max-w-2xl"
     >
       <div className="space-y-2.5">
         <div className="hidden grid-cols-[1.1fr_1fr_0.9fr_auto] gap-2 px-0.5 text-2xs uppercase tracking-wide text-muted-foreground sm:grid">
-          <span>Name</span>
+          <span>Nama</span>
           <span>Username</span>
           <span>Password</span>
           <span />
@@ -92,7 +96,7 @@ export function BulkMembersDialog({
             className="grid gap-2 rounded-md border border-border p-2 sm:grid-cols-[1.1fr_1fr_0.9fr_auto] sm:border-0 sm:p-0"
           >
             <Input
-              placeholder="Member name"
+              placeholder="Nama anggota"
               value={row.displayName}
               onChange={(e) => update(index, "displayName", e.target.value)}
             />

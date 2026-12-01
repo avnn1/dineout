@@ -39,9 +39,9 @@ export function LoginPage() {
       <div className="mx-auto w-full max-w-[360px]">
         <div className="mb-7 flex flex-col items-center text-center">
           <BrandMark className="h-11 w-11 rounded-xl" iconClassName="h-5 w-5" />
-          <h1 className="mt-4 text-xl font-semibold tracking-tight">Sign in to DineOut</h1>
+          <h1 className="mt-4 text-xl font-semibold tracking-tight">Masuk ke DineOut</h1>
           <p className="mt-1 text-[13px] text-muted-foreground">
-            Team lunch voting and orders.
+            Voting makan bareng dan rekap pesanan.
           </p>
         </div>
 
@@ -53,11 +53,11 @@ export function LoginPage() {
               loginMutation.mutate(data);
             })}
           >
-            <Field label="Email or username" error={form.formState.errors.identifier?.message}>
+            <Field label="Email atau username" error={form.formState.errors.identifier?.message}>
               <Input
                 type="text"
                 autoComplete="username"
-                placeholder="email or username"
+                placeholder="email atau username"
                 {...form.register("identifier")}
               />
             </Field>
@@ -76,7 +76,7 @@ export function LoginPage() {
         </div>
 
         <p className="mt-6 text-center text-[13px] text-muted-foreground">
-          Accounts are created by an admin.
+          Akun dibuatkan oleh admin.
         </p>
       </div>
     </div>
