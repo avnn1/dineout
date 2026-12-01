@@ -9,7 +9,7 @@ import { api, errorMessage } from "../../../lib/api";
 import { useAuth } from "../use-auth";
 import { BrandMark } from "../../../components/layout/BrandMark";
 import { Button } from "../../../components/ui/button";
-import { Field, FormError, Input } from "../../../components/ui/form";
+import { Field, FormError, Input, PasswordInput } from "../../../components/ui/form";
 
 const formSchema = registerAdminSchema
   .extend({ confirmPassword: z.string().min(1, "Please confirm your password") })
@@ -82,16 +82,14 @@ export function RegisterPage() {
               hint="At least 8 characters"
               error={form.formState.errors.password?.message}
             >
-              <Input
-                type="password"
+              <PasswordInput
                 placeholder="Password"
                 autoComplete="new-password"
                 {...form.register("password")}
               />
             </Field>
             <Field label="Confirm password" error={form.formState.errors.confirmPassword?.message}>
-              <Input
-                type="password"
+              <PasswordInput
                 placeholder="Repeat password"
                 autoComplete="new-password"
                 {...form.register("confirmPassword")}

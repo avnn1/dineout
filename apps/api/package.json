@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "tsx watch src/server.ts",
-    "build": "tsup src/server.ts --format esm --target node20 --out-dir dist --clean",
+    "build": "tsup src/server.ts src/vercel.ts --format esm --target node20 --out-dir dist --clean --no-splitting",
     "start": "node dist/server.js",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
@@ -17,6 +17,7 @@
   "dependencies": {
     "@dineout/shared": "workspace:*",
     "@prisma/client": "^6.2.1",
+    "@vercel/blob": "^2.9.0",
     "bcryptjs": "^2.4.3",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.5",

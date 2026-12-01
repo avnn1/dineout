@@ -41,7 +41,9 @@ export async function getVoteAccess(
 }
 
 export function voteImageUrl(path: string | null): string | null {
-  return path ? `/uploads/${path}` : null;
+  if (!path) return null;
+  if (/^https?:\/\//i.test(path)) return path;
+  return `/uploads/${path}`;
 }
 
 export type VoteWithOptions = Vote & {

@@ -24,6 +24,13 @@
       "@prisma/engines",
       "esbuild",
       "sharp"
-    ]
+    ],
+    "packageExtensions": {
+      "@hookform/resolvers": {
+        "peerDependencies": {
+          "zod": "^3.24.1"
+        }
+      }
+    }
   }
 }

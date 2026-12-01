@@ -5,7 +5,7 @@ import { useAuth } from "../../auth/use-auth";
 import { Button } from "../../../components/ui/button";
 import { RoleBadge } from "../../../components/ui/badge";
 import { Card, CardBody, CardFooter, CardHeader, CardTitle } from "../../../components/ui/card";
-import { Field, FormError, Input } from "../../../components/ui/form";
+import { Field, FormError, Input, PasswordInput } from "../../../components/ui/form";
 import { api, errorMessage } from "../../../lib/api";
 import { toast } from "../../../lib/store";
 import { initials } from "../../../lib/utils";
@@ -115,8 +115,7 @@ export function ProfilePage() {
         </CardHeader>
         <CardBody className="grid gap-3 sm:grid-cols-2">
           <Field label="Current password">
-            <Input
-              type="password"
+            <PasswordInput
               autoComplete="current-password"
               value={passwordForm.currentPassword}
               onChange={(event) =>
@@ -125,8 +124,7 @@ export function ProfilePage() {
             />
           </Field>
           <Field label="New password" hint="At least 8 characters">
-            <Input
-              type="password"
+            <PasswordInput
               autoComplete="new-password"
               value={passwordForm.newPassword}
               onChange={(event) =>

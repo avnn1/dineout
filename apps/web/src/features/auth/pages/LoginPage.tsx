@@ -8,7 +8,7 @@ import { api, errorMessage } from "../../../lib/api";
 import { useAuth } from "../use-auth";
 import { BrandMark } from "../../../components/layout/BrandMark";
 import { Button } from "../../../components/ui/button";
-import { Field, FormError, Input } from "../../../components/ui/form";
+import { Field, FormError, Input, PasswordInput } from "../../../components/ui/form";
 import { cn } from "../../../lib/utils";
 
 type Mode = "admin" | "member";
@@ -83,6 +83,7 @@ export function LoginPage() {
 
           {mode === "admin" ? (
             <form
+              key="admin"
               className="mt-4 space-y-3.5"
               onSubmit={adminForm.handleSubmit((data) => {
                 setError(null);
@@ -98,8 +99,7 @@ export function LoginPage() {
                 />
               </Field>
               <Field label="Password" error={adminForm.formState.errors.password?.message}>
-                <Input
-                  type="password"
+                <PasswordInput
                   autoComplete="current-password"
                   placeholder="Password"
                   {...adminForm.register("password")}
@@ -112,6 +112,7 @@ export function LoginPage() {
             </form>
           ) : (
             <form
+              key="member"
               className="mt-4 space-y-3.5"
               onSubmit={memberForm.handleSubmit((data) => {
                 setError(null);
@@ -122,8 +123,7 @@ export function LoginPage() {
                 <Input autoComplete="username" placeholder="username" {...memberForm.register("username")} />
               </Field>
               <Field label="Password" error={memberForm.formState.errors.password?.message}>
-                <Input
-                  type="password"
+                <PasswordInput
                   autoComplete="current-password"
                   placeholder="Password"
                   {...memberForm.register("password")}
