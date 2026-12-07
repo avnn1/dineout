@@ -38,7 +38,7 @@ export function LoginPage() {
     <div className="flex min-h-dvh flex-col justify-center px-5 py-10">
       <div className="t-enter mx-auto w-full max-w-[380px]">
         <div className="mb-7 flex flex-col items-center text-center">
-          <BrandMark className="h-12 w-12 rounded-xl" iconClassName="h-5 w-5" />
+          <BrandMark className="h-14 w-14" />
           <h1 className="mt-4 text-2xl font-semibold tracking-[-0.025em]">Masuk ke DineOut</h1>
           <p className="mt-1.5 text-sm text-muted-foreground">
             Voting makan bareng dan rekap pesanan.

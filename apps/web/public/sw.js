@@ -1,5 +1,5 @@
-const CACHE = "dineout-static-v1";
-const PRECACHE = ["/", "/index.html", "/icon.svg", "/manifest.webmanifest"];
+const CACHE = "dineout-static-v2";
+const PRECACHE = ["/", "/index.html", "/logo.webp", "/icon-192.png", "/manifest.webmanifest"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(

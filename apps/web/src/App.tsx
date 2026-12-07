@@ -14,7 +14,7 @@ import { ProfilePage } from "./features/profile/pages/ProfilePage";
 function Splash() {
   return (
     <div className="flex min-h-dvh flex-col items-center justify-center gap-4">
-      <BrandMark className="h-11 w-11 rounded-xl" iconClassName="h-5 w-5" />
+      <BrandMark className="h-12 w-12" />
       <p className="text-[13px] text-muted-foreground">Memuat…</p>
     </div>
   );

@@ -1,21 +1,15 @@
 {
-  "name": "DineOut — Team lunch orders",
+  "name": "DineOut — Voting & Pesan Makan Tim",
   "short_name": "DineOut",
-  "description": "Manage place voting, order forms, recaps, and group bills in one place.",
+  "description": "Voting tempat makan bareng, form pesanan, rekap menu, dan bagi tagihan tim.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#faf8f5",
-  "theme_color": "#bd4a2b",
-  "lang": "en",
+  "background_color": "#f6f1e7",
+  "theme_color": "#a3472b",
+  "lang": "id",
   "icons": [
-    {
-      "src": "/icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any"
-    },
     {
       "src": "/icon-192.png",
       "sizes": "192x192",
