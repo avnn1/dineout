@@ -11,11 +11,11 @@ import { Eye, EyeOff } from "lucide-react";
 import { cn } from "../../lib/utils";
 
 const fieldBase =
-  "w-full rounded-md border border-input bg-card px-3 text-sm text-foreground placeholder:text-muted-foreground/70 transition-shadow focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/15 disabled:cursor-not-allowed disabled:opacity-60";
+  "w-full rounded-md border border-input bg-card px-3 text-base sm:text-sm text-foreground placeholder:text-muted-foreground/70 transition-[border-color,box-shadow] duration-150 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/15 disabled:cursor-not-allowed disabled:opacity-60";
 
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(
   function Input({ className, ...props }, ref) {
-    return <input ref={ref} className={cn(fieldBase, "h-10", className)} {...props} />;
+    return <input ref={ref} className={cn(fieldBase, "h-11 sm:h-10", className)} {...props} />;
   },
 );
 
@@ -37,10 +37,10 @@ export const PasswordInput = forwardRef<
       <button
         type="button"
         onClick={() => setVisible((prev) => !prev)}
-        aria-label={visible ? "Hide password" : "Show password"}
+        aria-label={visible ? "Sembunyikan password" : "Lihat password"}
         aria-pressed={visible}
-        title={visible ? "Hide password" : "Show password"}
-        className="absolute inset-y-0 right-0 flex w-10 items-center justify-center rounded-r-md text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+        title={visible ? "Sembunyikan password" : "Lihat password"}
+        className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-md text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
       >
         {visible ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
       </button>

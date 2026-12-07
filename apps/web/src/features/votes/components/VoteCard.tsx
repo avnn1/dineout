@@ -45,7 +45,7 @@ export function VoteCard({ vote }: { vote: VoteSummary }) {
   return (
     <Link
       to={`/votes/${vote.id}`}
-      className="group flex items-center gap-3 rounded-xl border border-border bg-card p-4 transition-colors hover:border-foreground/25"
+      className="t-card-link group flex items-center gap-3 rounded-xl border border-border bg-card p-4"
     >
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
@@ -53,7 +53,7 @@ export function VoteCard({ vote }: { vote: VoteSummary }) {
           <StatusBadge status={vote.status} round={vote.round} needsRunoff={vote.needsRunoff} />
         </div>
 
-        <p className="mt-1 truncate text-[13px] text-muted-foreground">{placeLabel}</p>
+        <p className="mt-1 truncate text-sm text-muted-foreground">{placeLabel}</p>
 
         <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-2xs text-muted-foreground">
           <span className="nums">{vote.totalVotes} suara</span>
@@ -65,7 +65,7 @@ export function VoteCard({ vote }: { vote: VoteSummary }) {
         </div>
       </div>
 
-      <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground/60 transition-colors group-hover:text-foreground" />
+      <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground/70 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-foreground" />
     </Link>
   );
 }

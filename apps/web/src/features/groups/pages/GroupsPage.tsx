@@ -32,12 +32,12 @@ export function GroupsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-start justify-between gap-3">
+      <div className="t-enter flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="truncate text-xl font-semibold tracking-tight">
+          <h1 className="truncate text-2xl font-semibold tracking-[-0.025em]">
             {firstName ? `Halo, ${firstName}` : "Daftar dineout"}
           </h1>
-          <p className="mt-1 text-[13px] text-muted-foreground">
+          <p className="mt-1 text-sm text-muted-foreground">
             Pilih grup buat lihat voting dan pesanan.
           </p>
         </div>
@@ -79,30 +79,30 @@ export function GroupsPage() {
       ) : null}
 
       {groups.data && groups.data.groups.length > 0 ? (
-        <div className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
+        <div className="grid gap-2.5">
           {groups.data.groups.map((group) => (
             <Link
               key={group.id}
               to={`/groups/${group.id}`}
-              className="group flex items-center gap-3 px-4 py-3.5 transition-colors hover:bg-muted/50"
+              className="t-card-link group flex items-center gap-3 rounded-xl border border-border bg-card px-4 py-4"
             >
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
-                  <h2 className="truncate text-[15px] font-medium tracking-tight">{group.name}</h2>
+                  <h2 className="truncate text-[15px] font-semibold tracking-tight">{group.name}</h2>
                   {group.role !== "member" ? (
-                    <span className="shrink-0 text-2xs font-semibold uppercase tracking-wide text-primary">
+                    <span className="shrink-0 rounded bg-primary-soft px-1.5 py-0.5 text-2xs font-semibold text-primary">
                       {group.role === "admin" ? "Admin" : "Mod"}
                     </span>
                   ) : null}
                 </div>
-                <p className="mt-0.5 text-[13px] text-muted-foreground">
-                  {group.memberCount} anggota
+                <p className="mt-1 text-sm text-muted-foreground">
+                  <span className="nums">{group.memberCount}</span> anggota
                   {group.activeVoteCount > 0
                     ? ` · ${group.activeVoteCount} voting aktif`
                     : " · belum ada voting aktif"}
                 </p>
               </div>
-              <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground/60 transition-colors group-hover:text-foreground" />
+              <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground/70 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-foreground" />
             </Link>
           ))}
         </div>

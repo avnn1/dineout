@@ -15,10 +15,10 @@ const variants: Record<Variant, string> = {
 };
 
 const sizes: Record<Size, string> = {
-  sm: "h-8 px-3 text-[13px] gap-1.5",
+  sm: "h-9 px-3 text-[13px] gap-1.5",
   md: "h-10 px-4 text-sm gap-2",
   lg: "h-11 px-5 text-[15px] gap-2",
-  icon: "h-9 w-9 justify-center",
+  icon: "h-10 w-10 justify-center",
 };
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -37,7 +37,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       ref={ref}
       disabled={disabled || loading}
       className={cn(
-        "inline-flex items-center rounded-md font-medium transition-colors",
+        "t-btn inline-flex items-center justify-center rounded-md font-medium",
         "disabled:pointer-events-none disabled:opacity-50",
         variants[variant],
         sizes[size],

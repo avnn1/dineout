@@ -4,57 +4,67 @@
 
 @layer base {
   :root {
-    --background: 38 33% 97%;
-    --foreground: 220 18% 12%;
+    --background: 39 45% 94%;
+    --foreground: 28 18% 14%;
 
-    --card: 0 0% 100%;
-    --card-foreground: 220 18% 12%;
+    --card: 40 50% 98%;
+    --card-foreground: 28 18% 14%;
 
-    --muted: 36 22% 93%;
-    --muted-foreground: 220 8% 42%;
+    --muted: 39 32% 88%;
+    --muted-foreground: 28 10% 36%;
 
-    --border: 30 14% 86%;
-    --input: 30 12% 80%;
+    --border: 35 20% 82%;
+    --input: 35 16% 74%;
 
-    --primary: 14 62% 43%;
+    --primary: 14 58% 40%;
     --primary-foreground: 40 50% 98%;
-    --primary-soft: 18 68% 94%;
+    --primary-soft: 16 64% 92%;
 
-    --secondary: 36 18% 90%;
-    --secondary-foreground: 220 18% 20%;
+    --secondary: 39 26% 86%;
+    --secondary-foreground: 28 18% 16%;
 
     --accent: 186 28% 36%;
     --accent-foreground: 40 50% 98%;
 
-    --destructive: 0 62% 45%;
+    --destructive: 0 60% 44%;
     --destructive-foreground: 0 0% 100%;
 
-    --success: 150 38% 32%;
+    --success: 150 38% 30%;
     --success-foreground: 140 40% 97%;
 
-    --ring: 14 62% 43%;
+    --ring: 14 58% 40%;
     --radius: 0.625rem;
+
+    --m-in: 150ms;
+    --m-out: 120ms;
+    --m-press: 90ms;
+    --m-slide: 240ms;
+    --m-image: 600ms;
+    --m-image-out: 400ms;
+    --m-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+    --m-ease-io: cubic-bezier(0.65, 0, 0.35, 1);
+    --m-ease-enter: cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   .dark {
-    --background: 220 16% 9%;
-    --foreground: 36 20% 94%;
+    --background: 28 16% 9%;
+    --foreground: 39 24% 93%;
 
-    --card: 220 14% 12%;
-    --card-foreground: 36 20% 94%;
+    --card: 28 14% 12%;
+    --card-foreground: 39 24% 93%;
 
-    --muted: 220 12% 17%;
-    --muted-foreground: 220 8% 66%;
+    --muted: 28 12% 18%;
+    --muted-foreground: 35 10% 66%;
 
-    --border: 220 10% 22%;
-    --input: 220 10% 28%;
+    --border: 28 10% 23%;
+    --input: 28 10% 30%;
 
-    --primary: 16 66% 55%;
-    --primary-foreground: 20 40% 10%;
-    --primary-soft: 16 40% 18%;
+    --primary: 16 62% 54%;
+    --primary-foreground: 28 20% 10%;
+    --primary-soft: 16 38% 18%;
 
-    --secondary: 220 10% 20%;
-    --secondary-foreground: 36 20% 92%;
+    --secondary: 28 10% 20%;
+    --secondary-foreground: 39 24% 92%;
 
     --accent: 186 30% 50%;
     --accent-foreground: 200 40% 10%;
@@ -65,21 +75,24 @@
     --success: 150 34% 44%;
     --success-foreground: 150 30% 8%;
 
-    --ring: 16 66% 55%;
+    --ring: 16 62% 54%;
   }
 
   * {
     @apply border-border;
+    box-sizing: border-box;
   }
 
   html {
     -webkit-text-size-adjust: 100%;
+    scroll-behavior: auto;
   }
 
   body {
     @apply bg-background text-foreground antialiased;
     font-feature-settings: "cv11", "ss01";
     min-height: 100dvh;
+    margin: 0;
   }
 
   ::selection {
@@ -92,7 +105,18 @@
   }
 
   input[type="datetime-local"]::-webkit-calendar-picker-indicator {
-    opacity: 0.5;
+    opacity: 0.55;
+  }
+
+  @keyframes t-enter-rise {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -102,6 +126,99 @@
       animation-duration: 0.01ms !important;
       animation-iteration-count: 1 !important;
       transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@layer components {
+  .skip-link {
+    position: fixed;
+    left: 1rem;
+    top: -3rem;
+    z-index: 60;
+    border-radius: calc(var(--radius) - 2px);
+    background: hsl(var(--foreground));
+    color: hsl(var(--background));
+    padding: 0.5rem 0.875rem;
+    font-size: 0.8125rem;
+    font-weight: 500;
+  }
+
+  .skip-link:focus {
+    top: 0.75rem;
+  }
+
+  .t-btn {
+    transition:
+      background-color var(--m-out) var(--m-ease),
+      color var(--m-out) var(--m-ease),
+      border-color var(--m-out) var(--m-ease),
+      box-shadow var(--m-out) var(--m-ease),
+      transform var(--m-press) var(--m-ease);
+  }
+
+  .t-btn:active:not(:disabled) {
+    transform: translateY(1px) scale(0.985);
+  }
+
+  .t-card-link {
+    transition:
+      transform var(--m-out) var(--m-ease),
+      border-color var(--m-out) var(--m-ease),
+      background-color var(--m-out) var(--m-ease),
+      box-shadow var(--m-out) var(--m-ease);
+  }
+
+  .t-link {
+    text-decoration: none;
+    background-image: linear-gradient(currentColor, currentColor);
+    background-repeat: no-repeat;
+    background-size: 0% 1px;
+    background-position: right 0 bottom 0;
+    padding-bottom: 1px;
+    transition:
+      background-size var(--m-out) var(--m-ease),
+      color var(--m-out) var(--m-ease);
+  }
+
+  .t-link:is(:hover, :focus-visible) {
+    background-size: 100% 1px;
+    background-position: left 0 bottom 0;
+    transition-duration: var(--m-in);
+  }
+
+  .t-media-zoom {
+    overflow: hidden;
+  }
+
+  .t-media-zoom img {
+    transition: transform var(--m-image-out) var(--m-ease);
+  }
+
+  .t-enter {
+    animation: t-enter-rise 420ms var(--m-ease-enter) both;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .t-btn:hover:not(:disabled) {
+      transform: translateY(-1px);
+      transition-duration: var(--m-in), var(--m-in), var(--m-in), var(--m-in), var(--m-press);
+    }
+
+    .t-btn:active:not(:disabled) {
+      transform: translateY(1px) scale(0.985);
+    }
+
+    .t-card-link:hover {
+      transform: translateY(-2px);
+      border-color: hsl(var(--foreground) / 0.24);
+      box-shadow: 0 10px 24px -16px hsl(28 18% 14% / 0.16);
+      transition-duration: 180ms;
+    }
+
+    .t-media-zoom:hover img {
+      transform: scale(1.03);
+      transition-duration: var(--m-image);
     }
   }
 }

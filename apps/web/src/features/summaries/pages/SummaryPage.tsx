@@ -184,12 +184,12 @@ export function SummaryPage() {
         </CardHeader>
         <CardBody>
           {billsQuery.data?.bills.length ? (
-            <div className="divide-y divide-border rounded-md border border-border">
+            <div className="grid gap-2">
               {billsQuery.data.bills.map((bill) => (
                 <Link
                   key={bill.id}
                   to={`/bills/${bill.id}`}
-                  className="flex items-center justify-between gap-2 px-3 py-2.5 hover:bg-muted/40"
+                  className="t-card-link flex items-center justify-between gap-2 rounded-lg border border-border bg-card px-3.5 py-3"
                 >
                   <div>
                     <p className="text-[13px] font-medium">{formatDate(bill.createdAt)}</p>
@@ -198,7 +198,7 @@ export function SummaryPage() {
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className="nums text-[13px] font-semibold">
+                    <span className="nums font-mono text-[13px] font-medium">
                       Rp{bill.totalPayable.toLocaleString("en-US")}
                     </span>
                     <ArrowRight className="h-3.5 w-3.5 text-muted-foreground" />

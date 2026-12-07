@@ -65,9 +65,9 @@ export function ProfilePage() {
 
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="text-xl font-semibold tracking-tight">Profil & pengaturan</h1>
-        <p className="mt-1 text-[13px] text-muted-foreground">
+      <div className="t-enter">
+        <h1 className="text-2xl font-semibold tracking-[-0.025em]">Profil & pengaturan</h1>
+        <p className="mt-1 text-sm text-muted-foreground">
           Atur nama tampilan dan password akun.
         </p>
       </div>

@@ -136,7 +136,7 @@ export function PlaceResults({ vote }: { vote: VoteSummary }) {
                       title={option.mapsUrl}
                       onClick={(event) => event.stopPropagation()}
                       onKeyDown={(event) => event.stopPropagation()}
-                      className="mt-0.5 inline-flex max-w-full items-center gap-1 text-2xs text-primary hover:underline"
+                      className="t-link mt-0.5 inline-flex max-w-full items-center gap-1 text-2xs font-medium text-primary"
                     >
                       <MapPin className="h-3 w-3 shrink-0" />
                       <span className="truncate">{hostOf(option.mapsUrl)}</span>

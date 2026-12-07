@@ -17,18 +17,21 @@ export function AppLayout() {
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <header className="sticky top-0 z-40 border-b border-border bg-background/90 backdrop-blur">
-        <div className="mx-auto flex h-14 w-full max-w-4xl items-center justify-between gap-3 px-4">
-          <Link to="/" className="flex items-center gap-2">
+      <a href="#main-content" className="skip-link">
+        Loncat ke isi
+      </a>
+      <header className="sticky top-0 z-40 border-b border-border bg-card">
+        <div className="mx-auto flex h-14 w-full max-w-4xl items-center justify-between gap-3 px-4 sm:px-6">
+          <Link to="/" className="flex items-center gap-2.5 rounded-md focus-visible:outline-none">
             <BrandMark />
             <span className="text-[15px] font-semibold tracking-tight">DineOut</span>
           </Link>
 
-          <div className="flex items-center gap-1">
-            <Link to="/profile" aria-label="Profile" title={me?.user.displayName ?? "Profile"}>
+          <div className="flex items-center gap-1.5">
+            <Link to="/profile" aria-label="Profil" title={me?.user.displayName ?? "Profil"}>
               <Button variant="ghost" size="icon">
                 {me ? (
-                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-muted text-2xs font-semibold text-foreground">
+                  <span className="flex h-7 w-7 items-center justify-center rounded-full bg-muted text-2xs font-semibold text-foreground">
                     {initials(me.user.displayName)}
                   </span>
                 ) : (
@@ -43,11 +46,14 @@ export function AppLayout() {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-4xl flex-1 px-4 pb-24 pt-5 sm:pb-10">
+      <main
+        id="main-content"
+        className="mx-auto w-full max-w-4xl flex-1 px-4 pb-28 pt-6 sm:px-6 sm:pb-12 sm:pt-8"
+      >
         <Outlet />
       </main>
 
-      <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 backdrop-blur sm:hidden">
+      <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card pb-[env(safe-area-inset-bottom)] sm:hidden">
         <div className="mx-auto grid max-w-md grid-cols-2">
           <BottomLink to="/" icon={<UsersRound className="h-4 w-4" />} label="Grup" />
           <BottomLink to="/profile" icon={<UserRound className="h-4 w-4" />} label="Profil" />

@@ -77,7 +77,7 @@ export function PlaceRequestsTab({
                     href={item.mapsUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1 text-primary hover:underline"
+                    className="t-link inline-flex items-center gap-1 font-medium text-primary"
                   >
                     <MapPin className="h-3.5 w-3.5" /> {hostOf(item.mapsUrl)}
                     <ExternalLink className="h-3 w-3" />
@@ -95,7 +95,7 @@ export function PlaceRequestsTab({
                       href={item.menuFileUrl}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1.5 rounded-md border border-border bg-muted/40 px-2.5 py-1.5 text-[13px] font-medium text-foreground hover:bg-muted"
+                      className="t-btn inline-flex items-center gap-1.5 rounded-md border border-border bg-muted/40 px-3 py-2 text-[13px] font-medium text-foreground hover:bg-muted"
                     >
                       <FileText className="h-4 w-4 text-primary" />
                       <span className="max-w-[220px] truncate">
@@ -108,12 +108,12 @@ export function PlaceRequestsTab({
                       href={item.menuFileUrl}
                       target="_blank"
                       rel="noreferrer"
-                      className="block pt-1"
+                      className="t-media-zoom inline-block rounded-lg border border-border bg-muted/30"
                     >
                       <img
                         src={item.menuFileUrl}
                         alt={`Menu ${item.name}`}
-                        className="max-h-48 rounded-md border border-border bg-muted/30 object-contain"
+                        className="max-h-48 object-contain"
                       />
                     </a>
                   )

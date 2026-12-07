@@ -40,22 +40,23 @@ export function GroupPage() {
     <div className="space-y-5">
       <Link
         to="/"
-        className="inline-flex items-center gap-1.5 text-[13px] text-muted-foreground hover:text-foreground"
+        className="t-link inline-flex items-center gap-1.5 text-[13px] font-medium text-muted-foreground hover:text-foreground"
       >
         <ArrowLeft className="h-3.5 w-3.5" /> Semua grup
       </Link>
 
-      <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className="t-enter flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
-            <h1 className="truncate text-xl font-semibold tracking-tight">
+            <h1 className="truncate text-2xl font-semibold tracking-[-0.025em]">
               {group.data?.group.name ?? "Memuat…"}
             </h1>
             {role ? <RoleBadge role={role} /> : null}
           </div>
-          <p className="mt-1 flex items-center gap-3 text-[13px] text-muted-foreground">
+          <p className="mt-1 flex items-center gap-3 text-sm text-muted-foreground">
             <span className="inline-flex items-center gap-1">
-              <UsersRound className="h-3.5 w-3.5" /> {group.data?.group.memberCount ?? 0} anggota
+              <UsersRound className="h-3.5 w-3.5" />{" "}
+              <span className="nums">{group.data?.group.memberCount ?? 0}</span> anggota
             </span>
             <span className="nums">{group.data?.group.voteCount ?? 0} voting</span>
           </p>

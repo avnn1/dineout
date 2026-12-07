@@ -48,12 +48,14 @@ const config: Config = {
       },
       fontFamily: {
         sans: ["Manrope", "ui-sans-serif", "system-ui", "sans-serif"],
+        mono: ["JetBrains Mono", "ui-monospace", "SFMono-Regular", "monospace"],
       },
       fontSize: {
-        "2xs": ["0.6875rem", { lineHeight: "1rem" }],
+        "2xs": ["0.75rem", { lineHeight: "1.125rem" }],
       },
       boxShadow: {
-        pop: "0 12px 32px -12px hsl(220 20% 15% / 0.24)",
+        pop: "0 12px 32px -12px hsl(28 18% 14% / 0.22)",
+        "card-hover": "0 10px 24px -16px hsl(28 18% 14% / 0.16)",
       },
       keyframes: {
         "fade-in": {

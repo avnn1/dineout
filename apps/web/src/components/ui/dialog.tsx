@@ -41,7 +41,7 @@ export function Dialog({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-foreground/35 p-0 backdrop-blur-[2px] sm:items-center sm:p-6"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-foreground/40 p-0 sm:items-center sm:p-6"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
@@ -52,7 +52,7 @@ export function Dialog({
         aria-modal="true"
         aria-label={title}
         className={cn(
-          "animate-scale-in w-full max-w-lg rounded-t-xl border border-border bg-card shadow-pop sm:rounded-xl",
+          "animate-scale-in w-full max-w-lg rounded-t-2xl border border-border bg-card pb-[env(safe-area-inset-bottom)] shadow-pop sm:rounded-xl sm:pb-0",
           className,
         )}
       >

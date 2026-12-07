@@ -55,24 +55,24 @@ export function VoteDetailPage() {
     <div className="space-y-5">
       <Link
         to={`/groups/${vote.groupId}`}
-        className="inline-flex items-center gap-1.5 text-[13px] text-muted-foreground hover:text-foreground"
+        className="t-link inline-flex items-center gap-1.5 text-[13px] font-medium text-muted-foreground hover:text-foreground"
       >
         <ArrowLeft className="h-3.5 w-3.5" /> Kembali ke grup
       </Link>
 
-      <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className="t-enter flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-xl font-semibold tracking-tight">{vote.storeName}</h1>
+            <h1 className="text-2xl font-semibold tracking-[-0.025em]">{vote.storeName}</h1>
             <StatusBadge status={vote.status} round={vote.round} needsRunoff={vote.needsRunoff} />
           </div>
-          <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-muted-foreground">
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
             {showPlaceLink ? (
               <a
                 href={vote.mapsUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1 text-primary hover:underline"
+                className="t-link inline-flex items-center gap-1 font-medium text-primary"
               >
                 <MapPin className="h-3.5 w-3.5" /> {hostOf(vote.mapsUrl)}
                 <ExternalLink className="h-3 w-3" />
@@ -252,11 +252,16 @@ export function VoteDetailPage() {
           </CardHeader>
           <CardBody className="space-y-3">
             {vote.menuImageUrl ? (
-              <a href={vote.menuImageUrl} target="_blank" rel="noreferrer" className="block">
+              <a
+                href={vote.menuImageUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="t-media-zoom block rounded-lg border border-border bg-muted/30"
+              >
                 <img
                   src={vote.menuImageUrl}
                   alt={`Menu ${vote.storeName}`}
-                  className="max-h-96 w-full rounded-md border border-border bg-muted/30 object-contain"
+                  className="max-h-96 w-full object-contain"
                 />
               </a>
             ) : null}
