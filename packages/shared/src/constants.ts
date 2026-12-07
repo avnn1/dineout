@@ -14,12 +14,17 @@ export const LIMITS = {
   qty: { min: 1, max: 99 },
   bulkMembers: 50,
   menuImageBytes: 5 * 1024 * 1024,
+  requestMenuFileBytes: 4 * 1024 * 1024,
+  placeContact: 120,
   price: 100_000_000,
   subsidy: 100_000_000,
 } as const;
 
 export const VOTE_STATUSES = ["open", "pending", "ordering", "closed"] as const;
 export type VoteStatus = (typeof VOTE_STATUSES)[number];
+
+export const PLACE_REQUEST_STATUSES = ["pending", "approved", "rejected"] as const;
+export type PlaceRequestStatus = (typeof PLACE_REQUEST_STATUSES)[number];
 
 export const ITEM_TYPES = ["food", "drink"] as const;
 export type ItemType = (typeof ITEM_TYPES)[number];

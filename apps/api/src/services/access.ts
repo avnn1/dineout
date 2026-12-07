@@ -1,5 +1,10 @@
 import type { GroupRole, Vote } from "@prisma/client";
-import { resolveVoteWinner, tallyVotes, voteStatusAt } from "@dineout/shared";
+import {
+  resolveVoteWinner,
+  tallyVotes,
+  voteStatusAt,
+  type VoteVoterSummary,
+} from "@dineout/shared";
 import { prisma } from "../db/prisma.js";
 import { forbidden, notFound } from "../lib/errors.js";
 
@@ -55,8 +60,28 @@ export type VoteWithOptions = Vote & {
     eliminatedRound: number | null;
     eliminatedVoteCount: number | null;
   }>;
-  ballots?: Array<{ optionId: string; userId: string }>;
+  ballots?: Array<{
+    optionId: string;
+    userId: string;
+    user?: {
+      displayName: string;
+      memberships?: Array<{ groupId: string; username: string | null }>;
+    };
+  }>;
 };
+
+export const voteBallotsInclude = {
+  select: {
+    optionId: true,
+    userId: true,
+    user: {
+      select: {
+        displayName: true,
+        memberships: { select: { groupId: true, username: true } },
+      },
+    },
+  },
+} as const;
 
 export function serializeVote(
   vote: VoteWithOptions,
@@ -86,6 +111,22 @@ export function serializeVote(
   const needsRunoff =
     now.getTime() >= vote.voteDeadline.getTime() && !winnerOptionId && !menuUploaded;
 
+  const votersByOption = new Map<string, VoteVoterSummary[]>();
+  for (const ballot of ballots) {
+    if (!ballot.user) continue;
+    const list = votersByOption.get(ballot.optionId) ?? [];
+    list.push({
+      userId: ballot.userId,
+      displayName: ballot.user.displayName,
+      username:
+        ballot.user.memberships?.find((m) => m.groupId === vote.groupId)?.username ?? null,
+    });
+    votersByOption.set(ballot.optionId, list);
+  }
+  for (const list of votersByOption.values()) {
+    list.sort((a, b) => a.displayName.localeCompare(b.displayName));
+  }
+
   return {
     id: vote.id,
     groupId: vote.groupId,
@@ -108,6 +149,7 @@ export function serializeVote(
           : option.eliminatedVoteCount ?? 0,
       isWinner: option.id === winnerOptionId,
       eliminatedRound: option.eliminatedRound,
+      voters: votersByOption.get(option.id) ?? [],
     })),
     leaders,
     winnerOptionId,

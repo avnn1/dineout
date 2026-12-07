@@ -48,12 +48,17 @@ export function errorHandler(err: unknown, _req: Request, res: Response, _next: 
   if (message === "INVALID_FILE" || message.includes("Specified file failed upload test")) {
     return res
       .status(400)
-      .json({ error: { code: "INVALID_FILE", message: "The file must be an image" } });
+      .json({ error: { code: "INVALID_FILE", message: "File harus berupa gambar" } });
+  }
+  if (message === "INVALID_REQUEST_FILE") {
+    return res
+      .status(400)
+      .json({ error: { code: "INVALID_FILE", message: "File harus berupa gambar atau PDF" } });
   }
   if (message.includes("File too large")) {
     return res
       .status(400)
-      .json({ error: { code: "FILE_TOO_LARGE", message: "Ukuran gambar maksimal 5 MB" } });
+      .json({ error: { code: "FILE_TOO_LARGE", message: "Ukuran file melebihi batas" } });
   }
 
   logger.error({ err }, "unhandled error");

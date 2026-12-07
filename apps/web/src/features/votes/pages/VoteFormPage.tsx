@@ -7,6 +7,7 @@ import { z } from "zod";
 import { LIMITS, mapsUrlSchema } from "@dineout/shared";
 import { useCreateVote, useUpdateVote, useVote } from "../queries";
 import { useGroup } from "../../groups/queries";
+import { usePlaceRequests } from "../../place-requests/queries";
 import { Button } from "../../../components/ui/button";
 import { Card, CardBody, CardHeader, CardTitle } from "../../../components/ui/card";
 import { Field, FormError, Input } from "../../../components/ui/form";
@@ -68,6 +69,7 @@ export function VoteFormPage() {
   const voteQuery = useVote(voteId);
   const groupQuery = useGroup(groupId);
   const activeGroupId = groupId ?? voteQuery.data?.vote.groupId;
+  const requestsQuery = usePlaceRequests(activeGroupId);
 
   const createMutation = useCreateVote(activeGroupId ?? "");
   const updateMutation = useUpdateVote(voteId ?? "");
@@ -149,6 +151,23 @@ export function VoteFormPage() {
 
   const busy = createMutation.isPending || updateMutation.isPending;
   const optionsError = form.formState.errors.options;
+  const watchedOptions = form.watch("options");
+  const usedNames = new Set(watchedOptions.map((o) => o.name.trim().toLowerCase()).filter(Boolean));
+  const approvedRequests = (requestsQuery.data?.requests ?? []).filter(
+    (r) => r.status === "approved" && !usedNames.has(r.name.trim().toLowerCase()),
+  );
+
+  const addApprovedPlace = (name: string, mapsUrl: string) => {
+    const emptyIdx = watchedOptions.findIndex((o) => !o.name.trim() && !o.mapsUrl.trim());
+    if (emptyIdx !== -1) {
+      form.setValue(`options.${emptyIdx}.name`, name, { shouldDirty: true, shouldValidate: true });
+      form.setValue(`options.${emptyIdx}.mapsUrl`, mapsUrl, { shouldDirty: true, shouldValidate: true });
+      return;
+    }
+    if (fields.length < 10) {
+      append({ name, mapsUrl });
+    }
+  };
 
   return (
     <form className="space-y-5" onSubmit={form.handleSubmit(onSubmit)}>
@@ -178,6 +197,32 @@ export function VoteFormPage() {
           {hasVotes ? (
             <div className="rounded-md border border-border bg-muted/40 px-3 py-2 text-[13px] text-muted-foreground">
               Sudah ada suara masuk, daftar tempat dikunci. Batas waktu voting masih bisa diubah.
+            </div>
+          ) : null}
+
+          {!hasVotes && approvedRequests.length > 0 && fields.length <= 10 ? (
+            <div className="rounded-md border border-border bg-muted/30 px-3 py-2.5">
+              <p className="text-2xs font-medium text-muted-foreground">
+                Request disetujui (klik untuk masukkan):
+              </p>
+              <div className="mt-1.5 flex flex-wrap gap-1.5">
+                {approvedRequests.map((reqItem) => (
+                  <Button
+                    key={reqItem.id}
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-7 px-2.5 text-2xs"
+                    disabled={
+                      fields.length >= 10 &&
+                      watchedOptions.every((o) => o.name.trim() || o.mapsUrl.trim())
+                    }
+                    onClick={() => addApprovedPlace(reqItem.name, reqItem.mapsUrl)}
+                  >
+                    <Plus className="h-3 w-3" /> {reqItem.name}
+                  </Button>
+                ))}
+              </div>
             </div>
           ) : null}
 

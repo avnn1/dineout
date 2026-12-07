@@ -6,10 +6,12 @@ import { Button } from "../../../components/ui/button";
 import { Card, CardBody, CardHeader, CardTitle } from "../../../components/ui/card";
 import { FormError } from "../../../components/ui/form";
 import { errorMessage } from "../../../lib/api";
-import { cn, hostOf } from "../../../lib/utils";
+import { cn, hostOf, initials } from "../../../lib/utils";
+import { useAuth } from "../../auth/use-auth";
 import { useCastBallot, useRemoveBallot } from "../queries";
 
 export function PlaceResults({ vote }: { vote: VoteSummary }) {
+  const { me } = useAuth();
   const castBallot = useCastBallot(vote.id);
   const removeBallot = useRemoveBallot(vote.id);
   const [error, setError] = useState<string | null>(null);
@@ -159,6 +161,32 @@ export function PlaceResults({ vote }: { vote: VoteSummary }) {
                       {option.voteCount} suara
                     </span>
                   </div>
+                  {option.voters.length > 0 ? (
+                    <div className="mt-2 flex flex-wrap gap-1">
+                      {option.voters.map((voter) => {
+                        const isMe = voter.userId === me?.user.id;
+                        return (
+                          <span
+                            key={voter.userId}
+                            title={voter.username ? `@${voter.username}` : voter.displayName}
+                            className={cn(
+                              "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-2xs",
+                              isMe
+                                ? "border-primary/40 bg-primary-soft text-primary font-medium"
+                                : "border-border bg-muted/40 text-muted-foreground",
+                            )}
+                          >
+                            <span className="flex h-3.5 w-3.5 items-center justify-center rounded-full bg-background/80 text-[9px] font-semibold text-foreground">
+                              {initials(voter.displayName)}
+                            </span>
+                            <span className="max-w-[120px] truncate">
+                              {isMe ? `${voter.displayName} (kamu)` : voter.displayName}
+                            </span>
+                          </span>
+                        );
+                      })}
+                    </div>
+                  ) : null}
                 </div>
               </div>
             );

@@ -28,6 +28,12 @@ enum SummarySource {
   manual
 }
 
+enum PlaceRequestStatus {
+  pending
+  approved
+  rejected
+}
+
 model User {
   id                 String    @id @db.Char(36)
   accountType        AccountType
@@ -42,8 +48,10 @@ model User {
   orders        VoteOrder[]
   ballots       VoteBallot[]
   refreshTokens RefreshToken[]
-  billsCreated  Bill[]           @relation("BillCreator")
-  summariesMade OrderSummary[]   @relation("SummaryCreator")
+  billsCreated          Bill[]           @relation("BillCreator")
+  summariesMade         OrderSummary[]   @relation("SummaryCreator")
+  placeRequests         PlaceRequest[]   @relation("PlaceRequester")
+  reviewedPlaceRequests PlaceRequest[]   @relation("PlaceReviewer")
 
   @@map("users")
 }
@@ -55,9 +63,10 @@ model Group {
   timezone  String   @default("Asia/Jakarta") @db.VarChar(40)
   createdAt DateTime @default(now()) @map("created_at")
 
-  admin   User          @relation("GroupAdmin", fields: [adminId], references: [id])
-  members GroupMember[]
-  votes   Vote[]
+  admin         User           @relation("GroupAdmin", fields: [adminId], references: [id])
+  members       GroupMember[]
+  votes         Vote[]
+  placeRequests PlaceRequest[]
 
   @@map("groups")
 }
@@ -258,4 +267,28 @@ model RefreshToken {
 
   @@index([userId])
   @@map("refresh_tokens")
+}
+
+model PlaceRequest {
+  id            String             @id @db.Char(36)
+  groupId       String             @map("group_id") @db.Char(36)
+  requestedById String             @map("requested_by_id") @db.Char(36)
+  name          String             @db.VarChar(150)
+  mapsUrl       String             @map("maps_url") @db.VarChar(500)
+  contact       String?            @db.VarChar(120)
+  menuFilePath  String?            @map("menu_file_path") @db.VarChar(255)
+  menuFileType  String?            @map("menu_file_type") @db.VarChar(20)
+  menuFileName  String?            @map("menu_file_name") @db.VarChar(200)
+  status        PlaceRequestStatus @default(pending)
+  reviewedById  String?            @map("reviewed_by_id") @db.Char(36)
+  reviewedAt    DateTime?          @map("reviewed_at")
+  createdAt     DateTime           @default(now()) @map("created_at")
+  updatedAt     DateTime           @default(now()) @updatedAt @map("updated_at")
+
+  group       Group @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  requestedBy User  @relation("PlaceRequester", fields: [requestedById], references: [id], onDelete: Cascade)
+  reviewedBy  User? @relation("PlaceReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@index([groupId, status])
+  @@map("place_requests")
 }

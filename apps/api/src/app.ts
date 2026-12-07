@@ -14,6 +14,7 @@ import { votesRouter } from "./routes/votes.js";
 import { summariesRouter } from "./routes/summaries.js";
 import { billsRouter } from "./routes/bills.js";
 import { profileRouter } from "./routes/profile.js";
+import { placeRequestsRouter } from "./routes/place-requests.js";
 
 export function createApp() {
   const app = express();
@@ -70,6 +71,7 @@ export function createApp() {
   app.use("/api", votesRouter);
   app.use("/api", summariesRouter);
   app.use("/api", billsRouter);
+  app.use("/api", placeRequestsRouter);
 
   const webDist = path.resolve(process.cwd(), "../web/dist");
   if (isProd && fs.existsSync(webDist)) {

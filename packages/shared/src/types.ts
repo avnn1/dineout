@@ -1,4 +1,4 @@
-import type { ItemType, VoteStatus } from "./constants.js";
+import type { ItemType, PlaceRequestStatus, VoteStatus } from "./constants.js";
 
 export type Role = "admin" | "mod" | "member";
 
@@ -29,6 +29,12 @@ export interface MemberRow {
   joinedAt: string;
 }
 
+export interface VoteVoterSummary {
+  userId: string;
+  displayName: string;
+  username: string | null;
+}
+
 export interface VoteOptionSummary {
   id: string;
   name: string;
@@ -36,6 +42,23 @@ export interface VoteOptionSummary {
   voteCount: number;
   isWinner: boolean;
   eliminatedRound: number | null;
+  voters: VoteVoterSummary[];
+}
+
+export interface PlaceRequestItem {
+  id: string;
+  groupId: string;
+  name: string;
+  mapsUrl: string;
+  contact: string | null;
+  menuFileUrl: string | null;
+  menuFileType: "image" | "pdf" | null;
+  menuFileName: string | null;
+  status: PlaceRequestStatus;
+  requestedBy: VoteVoterSummary;
+  reviewedBy: { userId: string; displayName: string } | null;
+  reviewedAt: string | null;
+  createdAt: string;
 }
 
 export interface VoteSummary {

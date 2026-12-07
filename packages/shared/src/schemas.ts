@@ -109,7 +109,7 @@ export type ResetMemberPasswordInput = z.infer<typeof resetMemberPasswordSchema>
 export const mapsUrlSchema = z
   .string()
   .trim()
-  .max(LIMITS.mapsUrl, "URL is too long")
+  .max(LIMITS.mapsUrl, "URL terlalu panjang")
   .refine((value) => {
     try {
       const url = new URL(value);
@@ -124,18 +124,18 @@ export const mapsUrlSchema = z
     } catch {
       return false;
     }
-  }, "Use a valid Google Maps link");
+  }, "Gunakan link Google Maps yang valid");
 
 const isoDate = z
   .string()
-  .datetime({ offset: true, message: "Invalid date format" })
-  .or(z.string().datetime({ message: "Invalid date format" }));
+  .datetime({ offset: true, message: "Format tanggal tidak valid" })
+  .or(z.string().datetime({ message: "Format tanggal tidak valid" }));
 
 const storeNameSchema = z
   .string()
   .trim()
-  .min(LIMITS.storeName.min, "Place name must be at least 2 characters")
-  .max(LIMITS.storeName.max, "Place name must be at most 150 characters");
+  .min(LIMITS.storeName.min, "Nama tempat min. 2 karakter")
+  .max(LIMITS.storeName.max, "Nama tempat maks. 150 karakter");
 
 export const voteOptionSchema = z.object({
   name: storeNameSchema,
@@ -265,3 +265,20 @@ export type CreateBillInput = z.infer<typeof createBillSchema>;
 export const apiErrorSchema = z.object({
   error: z.object({ code: z.string(), message: z.string() }),
 });
+
+export const createPlaceRequestSchema = z.object({
+  name: storeNameSchema,
+  mapsUrl: mapsUrlSchema,
+  contact: z
+    .string()
+    .trim()
+    .max(LIMITS.placeContact, "Kontak maks. 120 karakter")
+    .optional()
+    .transform((value) => (value && value.length > 0 ? value : undefined)),
+});
+export type CreatePlaceRequestInput = z.infer<typeof createPlaceRequestSchema>;
+
+export const reviewPlaceRequestSchema = z.object({
+  status: z.enum(["approved", "rejected"]),
+});
+export type ReviewPlaceRequestInput = z.infer<typeof reviewPlaceRequestSchema>;

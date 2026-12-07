@@ -16,7 +16,7 @@ import { randomId } from "../lib/crypto.js";
 import { badRequest, forbidden, notFound } from "../lib/errors.js";
 import { deleteMenuImage, saveMenuImage, uploadMenuImage } from "../lib/upload.js";
 import { requireAuth, requireGroupMember, requireGroupRole } from "../middleware/auth.js";
-import { getVoteAccess, serializeVote } from "../services/access.js";
+import { getVoteAccess, serializeVote, voteBallotsInclude } from "../services/access.js";
 
 const router = Router();
 router.use(requireAuth);
@@ -32,7 +32,7 @@ async function loadVoteDetail(voteId: string) {
     where: { id: voteId },
     include: {
       options: true,
-      ballots: { select: { optionId: true, userId: true } },
+      ballots: voteBallotsInclude,
     },
   });
 }
@@ -47,7 +47,7 @@ router.get("/groups/:groupId/votes", requireGroupMember(), async (req, res, next
         _count: { select: { orders: true } },
         orders: { where: { userId }, select: { id: true } },
         options: true,
-        ballots: { select: { optionId: true, userId: true } },
+        ballots: voteBallotsInclude,
       },
     });
 
@@ -103,7 +103,7 @@ router.post(
           where: { id: voteId },
           include: {
             options: true,
-            ballots: { select: { optionId: true, userId: true } },
+            ballots: voteBallotsInclude,
           },
         });
       });
@@ -295,7 +295,7 @@ router.post("/votes/:id/runoff", async (req, res, next) => {
         data: { round, voteDeadline, winnerOptionId: null, updatedBy: user.id },
         include: {
           options: true,
-          ballots: { select: { optionId: true, userId: true } },
+          ballots: voteBallotsInclude,
         },
       });
     });
@@ -374,7 +374,7 @@ router.put("/votes/:id/menu", uploadMenuImage.single("menuImage"), async (req, r
       },
       include: {
         options: true,
-        ballots: { select: { optionId: true, userId: true } },
+        ballots: voteBallotsInclude,
       },
     });
 
@@ -414,7 +414,7 @@ router.patch("/votes/:id/order-deadline", async (req, res, next) => {
       data: { orderDeadline, updatedBy: user.id },
       include: {
         options: true,
-        ballots: { select: { optionId: true, userId: true } },
+        ballots: voteBallotsInclude,
       },
     });
 

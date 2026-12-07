@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import { ArrowLeft, Plus, UserPlus, UsersRound } from "lucide-react";
+import { ArrowLeft, MapPinPlus, Plus, UserPlus, UsersRound } from "lucide-react";
 import { useGroup } from "../queries";
 import { useGroupVotes } from "../../votes/queries";
+import { usePlaceRequests } from "../../place-requests/queries";
 import { Button } from "../../../components/ui/button";
 import { Badge, RoleBadge } from "../../../components/ui/badge";
 import { Tabs } from "../../../components/ui/tabs";
@@ -10,6 +11,8 @@ import { EmptyState, LoadingBlock } from "../../../components/ui/feedback";
 import { VoteCard } from "../../votes/components/VoteCard";
 import { MembersTab } from "../components/MembersTab";
 import { BulkMembersDialog } from "../components/BulkMembersDialog";
+import { PlaceRequestsTab } from "../../place-requests/components/PlaceRequestsTab";
+import { PlaceRequestDialog } from "../../place-requests/components/PlaceRequestDialog";
 import { FormError } from "../../../components/ui/form";
 
 export function GroupPage() {
@@ -17,7 +20,9 @@ export function GroupPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const group = useGroup(groupId);
   const votes = useGroupVotes(groupId);
+  const placeRequests = usePlaceRequests(groupId);
   const [bulkOpen, setBulkOpen] = useState(false);
+  const [requestOpen, setRequestOpen] = useState(false);
 
   const tab = searchParams.get("tab") ?? "active";
   const role = group.data?.group.role;
@@ -26,6 +31,8 @@ export function GroupPage() {
 
   const activeVotes = votes.data?.votes.filter((v) => v.status !== "closed") ?? [];
   const historyVotes = votes.data?.votes.filter((v) => v.status === "closed") ?? [];
+  const pendingRequests =
+    placeRequests.data?.requests.filter((r) => r.status === "pending").length ?? 0;
 
   if (!groupId) return null;
 
@@ -55,12 +62,22 @@ export function GroupPage() {
         </div>
 
         <div className="flex flex-wrap gap-2">
+          {tab === "requests" ? (
+            <Button size="sm" onClick={() => setRequestOpen(true)}>
+              <MapPinPlus className="h-3.5 w-3.5" /> Request place
+            </Button>
+          ) : null}
           {tab === "members" && isGroupAdmin ? (
             <Button variant="outline" size="sm" onClick={() => setBulkOpen(true)}>
               <UserPlus className="h-3.5 w-3.5" /> Add members
             </Button>
           ) : null}
-          {tab !== "members" && canManageVotes ? (
+          {tab !== "members" && tab !== "requests" ? (
+            <Button variant="outline" size="sm" onClick={() => setRequestOpen(true)}>
+              <MapPinPlus className="h-3.5 w-3.5" /> Request place
+            </Button>
+          ) : null}
+          {tab !== "members" && tab !== "requests" && canManageVotes ? (
             <Link to={`/groups/${groupId}/votes/new`}>
               <Button size="sm">
                 <Plus className="h-3.5 w-3.5" /> New vote
@@ -78,6 +95,7 @@ export function GroupPage() {
         items={[
           { value: "active", label: "Aktif", count: activeVotes.length },
           { value: "history", label: "Riwayat", count: historyVotes.length },
+          { value: "requests", label: "Request", count: pendingRequests },
           { value: "members", label: "Anggota", count: group.data?.group.memberCount },
         ]}
         value={tab}
@@ -129,9 +147,18 @@ export function GroupPage() {
         )
       ) : null}
 
+      {tab === "requests" ? (
+        <PlaceRequestsTab
+          groupId={groupId}
+          canReview={Boolean(isGroupAdmin)}
+          onRequestNew={() => setRequestOpen(true)}
+        />
+      ) : null}
+
       {tab === "members" ? <MembersTab groupId={groupId} canManage={Boolean(isGroupAdmin)} /> : null}
 
       <BulkMembersDialog open={bulkOpen} onClose={() => setBulkOpen(false)} groupId={groupId} />
+      <PlaceRequestDialog open={requestOpen} onClose={() => setRequestOpen(false)} groupId={groupId} />
     </div>
   );
 }
