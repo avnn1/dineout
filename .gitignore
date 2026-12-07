@@ -10,9 +10,3 @@ apps/api/prisma/dev.db
 .DS_Store
 coverage/
 .vite/
-
-.playwright-mcp/
-
-# local tooling
-.agents/
-skills-lock.json
