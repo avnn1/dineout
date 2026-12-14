@@ -8,8 +8,7 @@ export interface PriceEntry {
 
 export interface SubsidyEntry {
   userId: string;
-  foodSubsidy: number;
-  drinkSubsidy: number;
+  subsidy: number;
 }
 
 export interface BillOrderInput {
@@ -21,6 +20,7 @@ export interface BillUserRow {
   userId: string;
   foodTotal: number;
   drinkTotal: number;
+  subsidy: number;
   foodSubsidy: number;
   drinkSubsidy: number;
   foodPayable: number;
@@ -129,28 +129,14 @@ export function computeBill(
       else drinkTotal += lineTotal;
     }
 
-    const subsidy = subsidyMap.get(order.userId);
-    const line = calculateBillLine(
-      foodTotal,
-      drinkTotal,
-      subsidy?.foodSubsidy ?? 0,
-      subsidy?.drinkSubsidy ?? 0,
-    );
+    const subsidy = subsidyMap.get(order.userId)?.subsidy ?? 0;
+    const line = calculateBillLine(foodTotal, drinkTotal, subsidy);
+    const grandTotal = foodTotal + drinkTotal;
 
-    if (subsidy && subsidy.foodSubsidy > foodTotal) {
+    if (subsidy > grandTotal) {
       warnings.push({
         userId: order.userId,
-        message: `Subsidi makanan melebihi total makanan; sisa Rp${
-          subsidy.foodSubsidy - foodTotal
-        } hangus.`,
-      });
-    }
-    if (subsidy && subsidy.drinkSubsidy > drinkTotal) {
-      warnings.push({
-        userId: order.userId,
-        message: `Subsidi minuman melebihi total minuman; sisa Rp${
-          subsidy.drinkSubsidy - drinkTotal
-        } hangus.`,
+        message: `Subsidi melebihi total pesanan; sisa Rp${subsidy - grandTotal} hangus.`,
       });
     }
 
@@ -167,7 +153,7 @@ export function computeBill(
 
   const ordererIds = new Set(orders.map((o) => o.userId));
   for (const subsidy of subsidies) {
-    if (!ordererIds.has(subsidy.userId) && (subsidy.foodSubsidy > 0 || subsidy.drinkSubsidy > 0)) {
+    if (!ordererIds.has(subsidy.userId) && subsidy.subsidy > 0) {
       warnings.push({
         userId: subsidy.userId,
         message: "A subsidy was set for a member with no orders, so it was ignored.",

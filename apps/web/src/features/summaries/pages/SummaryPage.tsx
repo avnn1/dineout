@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ArrowLeft, ArrowRight, ListChecks, Receipt } from "lucide-react";
+import { ArrowLeft, ArrowRight, ListChecks, Printer, Receipt } from "lucide-react";
 import type { OrderSummary, SummaryItemInput } from "@dineout/shared";
 import { ITEM_TYPE_LABEL } from "@dineout/shared";
 import { useVote } from "../../votes/queries";
@@ -98,13 +98,22 @@ export function SummaryPage() {
                 : "sedang jalan"}
           </p>
         </div>
-        {isAdmin ? (
-          <Link to={`/votes/${vote.id}`}>
-            <Button variant="outline" size="sm">
-              All orders
-            </Button>
-          </Link>
-        ) : null}
+        <div className="flex flex-wrap gap-2">
+          {(ordersQuery.data?.orders.length ?? 0) > 0 ? (
+            <Link to={`/votes/${vote.id}/print`} state={{ fromSummary: true }}>
+              <Button variant="outline" size="sm">
+                <Printer className="h-3.5 w-3.5" /> Cetak pesanan
+              </Button>
+            </Link>
+          ) : null}
+          {isAdmin ? (
+            <Link to={`/votes/${vote.id}`}>
+              <Button variant="outline" size="sm">
+                All orders
+              </Button>
+            </Link>
+          ) : null}
+        </div>
       </div>
 
       {!canEdit ? <FormError>Hanya admin dan mod yang bisa buat rekap.</FormError> : null}

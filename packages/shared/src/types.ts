@@ -150,10 +150,7 @@ export interface BillUserTotalRow {
   username: string | null;
   foodTotal: number;
   drinkTotal: number;
-  foodSubsidy: number;
-  drinkSubsidy: number;
-  foodPayable: number;
-  drinkPayable: number;
+  subsidy: number;
   payable: number;
 }
 

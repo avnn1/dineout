@@ -42,16 +42,16 @@ async function serializeBill(bill: BillWithRelations) {
   const rawUsers = bill.totals
     .map((t) => {
       const member = memberMap.get(t.userId);
+      const foodTotal = num(t.foodTotal);
+      const drinkTotal = num(t.drinkTotal);
+      const rawSubsidy = num(t.foodSubsidy) + num(t.drinkSubsidy);
       return {
         userId: t.userId,
         displayName: member?.user.displayName ?? "(removed member)",
         username: member?.username ?? null,
-        foodTotal: num(t.foodTotal),
-        drinkTotal: num(t.drinkTotal),
-        foodSubsidy: num(t.foodSubsidy),
-        drinkSubsidy: num(t.drinkSubsidy),
-        foodPayable: num(t.foodPayable),
-        drinkPayable: num(t.drinkPayable),
+        foodTotal,
+        drinkTotal,
+        rawSubsidy,
         payable: num(t.payable),
       };
     })
@@ -59,28 +59,20 @@ async function serializeBill(bill: BillWithRelations) {
 
   const warnings: Array<{ userId?: string; message: string }> = [];
   for (const user of rawUsers) {
-    if (user.foodSubsidy > user.foodTotal) {
+    const orderTotal = user.foodTotal + user.drinkTotal;
+    if (user.rawSubsidy > orderTotal) {
       warnings.push({
         userId: user.userId,
-        message: `${user.displayName}: subsidi makanan melebihi total makanan, sisa ${formatRupiah(
-          user.foodSubsidy - user.foodTotal,
-        )} hangus.`,
-      });
-    }
-    if (user.drinkSubsidy > user.drinkTotal) {
-      warnings.push({
-        userId: user.userId,
-        message: `${user.displayName}: subsidi minuman melebihi total minuman, sisa ${formatRupiah(
-          user.drinkSubsidy - user.drinkTotal,
+        message: `${user.displayName}: subsidi melebihi total pesanan, sisa ${formatRupiah(
+          user.rawSubsidy - orderTotal,
         )} hangus.`,
       });
     }
   }
 
-  const users = rawUsers.map((user) => ({
+  const users = rawUsers.map(({ rawSubsidy, ...user }) => ({
     ...user,
-    foodSubsidy: Math.min(user.foodSubsidy, user.foodTotal),
-    drinkSubsidy: Math.min(user.drinkSubsidy, user.drinkTotal),
+    subsidy: Math.min(rawSubsidy, user.foodTotal + user.drinkTotal),
   }));
 
   return {
@@ -101,7 +93,7 @@ async function serializeBill(bill: BillWithRelations) {
       food: users.reduce((s, u) => s + u.foodTotal, 0),
       drink: users.reduce((s, u) => s + u.drinkTotal, 0),
       payable: users.reduce((s, u) => s + u.payable, 0),
-      subsidy: users.reduce((s, u) => s + u.foodSubsidy + u.drinkSubsidy, 0),
+      subsidy: users.reduce((s, u) => s + u.subsidy, 0),
     },
     warnings,
   };

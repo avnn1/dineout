@@ -95,6 +95,7 @@ export function resolveVoteWinner(
 export interface BillLine {
   foodTotal: number;
   drinkTotal: number;
+  subsidy: number;
   foodSubsidy: number;
   drinkSubsidy: number;
   foodPayable: number;
@@ -102,24 +103,26 @@ export interface BillLine {
   payable: number;
 }
 
+/** Calculates per-member payable after deducting a unified subsidy across food and drink totals. */
 export function calculateBillLine(
   foodTotal: number,
   drinkTotal: number,
-  foodSubsidy: number,
-  drinkSubsidy: number,
+  subsidy = 0,
 ): BillLine {
   const clamp = (n: number) => Math.max(0, Math.trunc(n || 0));
   const ft = clamp(foodTotal);
   const dt = clamp(drinkTotal);
-  const fs = clamp(foodSubsidy);
-  const ds = clamp(drinkSubsidy);
-  const foodPayable = Math.max(0, ft - fs);
-  const drinkPayable = Math.max(0, dt - ds);
+  const sub = clamp(subsidy);
+  const foodSubsidy = Math.min(ft, sub);
+  const drinkSubsidy = sub - foodSubsidy;
+  const foodPayable = ft - foodSubsidy;
+  const drinkPayable = Math.max(0, dt - drinkSubsidy);
   return {
     foodTotal: ft,
     drinkTotal: dt,
-    foodSubsidy: fs,
-    drinkSubsidy: ds,
+    subsidy: sub,
+    foodSubsidy,
+    drinkSubsidy,
     foodPayable,
     drinkPayable,
     payable: foodPayable + drinkPayable,

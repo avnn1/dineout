@@ -3,29 +3,26 @@ import { calculateBillLine } from "@dineout/shared";
 import { computeBill } from "../src/services/bill.js";
 
 describe("calculateBillLine", () => {
-  it("Contoh 1: subsidi minuman saja", () => {
-    const line = calculateBillLine(0, 13_000, 0, 10_000);
+  it("memotong minuman ketika hanya ada pesanan minuman", () => {
+    const line = calculateBillLine(0, 13_000, 10_000);
     expect(line.drinkPayable).toBe(3_000);
     expect(line.payable).toBe(3_000);
   });
 
-  it("Contoh 2: subsidi makanan, sisa hangus", () => {
-    const line = calculateBillLine(8_000, 5_000, 10_000, 0);
+  it("memotong total gabungan makanan dan minuman dengan satu subsidi", () => {
+    const line = calculateBillLine(8_000, 5_000, 10_000);
     expect(line.foodPayable).toBe(0);
-    expect(line.drinkPayable).toBe(5_000);
-    expect(line.payable).toBe(5_000);
-    expect(line.payable).not.toBe(0);
+    expect(line.drinkPayable).toBe(3_000);
+    expect(line.payable).toBe(3_000);
   });
 
-  it("Contoh 3: subsidi makanan dan minuman sekaligus", () => {
-    const line = calculateBillLine(20_000, 13_000, 10_000, 5_000);
-    expect(line.foodPayable).toBe(10_000);
-    expect(line.drinkPayable).toBe(8_000);
+  it("memotong total pesanan makanan dan minuman sekaligus", () => {
+    const line = calculateBillLine(20_000, 13_000, 15_000);
     expect(line.payable).toBe(18_000);
   });
 
   it("tidak pernah menghasilkan nilai negatif", () => {
-    const line = calculateBillLine(0, 0, 50_000, 50_000);
+    const line = calculateBillLine(0, 0, 100_000);
     expect(line.payable).toBe(0);
   });
 });
@@ -50,14 +47,13 @@ describe("computeBill", () => {
         },
       ],
       prices,
-      [{ userId: "u1", foodSubsidy: 10_000, drinkSubsidy: 0 }],
+      [{ userId: "u1", subsidy: 10_000 }],
     );
 
     expect(result.rows[0]).toMatchObject({
       foodTotal: 50_000,
       drinkTotal: 5_000,
-      foodPayable: 40_000,
-      drinkPayable: 5_000,
+      subsidy: 10_000,
       payable: 45_000,
     });
     expect(result.warnings).toHaveLength(0);
@@ -95,9 +91,9 @@ describe("computeBill", () => {
     const result = computeBill(
       [{ userId: "u1", items: [{ itemType: "food", name: "Ayam Geprek", qty: 1 }] }],
       prices,
-      [{ userId: "u1", foodSubsidy: 30_000, drinkSubsidy: 0 }],
+      [{ userId: "u1", subsidy: 30_000 }],
     );
-    expect(result.rows[0].foodPayable).toBe(0);
+    expect(result.rows[0].payable).toBe(0);
     expect(result.warnings.some((w) => w.message.includes("hangus"))).toBe(true);
   });
 });

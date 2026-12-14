@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, Check, Copy, Download, Receipt, Sparkles, UsersRound } from "lucide-react";
+import { ArrowLeft, Check, Copy, Download, Receipt, UsersRound } from "lucide-react";
 import { toPng } from "html-to-image";
 import {
   ITEM_TYPE_LABEL,
@@ -43,7 +43,7 @@ function BillBuilder({ summaryId }: { summaryId: string }) {
   const createBill = useCreateBill(summaryId);
 
   const [prices, setPrices] = useState<PriceRow[]>([]);
-  const [subsidies, setSubsidies] = useState<Record<string, { food: string; drink: string }>>({});
+  const [subsidies, setSubsidies] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [initialized, setInitialized] = useState(false);
 
@@ -92,7 +92,7 @@ function BillBuilder({ summaryId }: { summaryId: string }) {
     setSubsidies((prev) => {
       const next = { ...prev };
       for (const order of ordersQuery.data.orders) {
-        if (!next[order.userId]) next[order.userId] = { food: "", drink: "" };
+        if (next[order.userId] === undefined) next[order.userId] = "";
       }
       return next;
     });
@@ -102,10 +102,10 @@ function BillBuilder({ summaryId }: { summaryId: string }) {
     setPrices((prev) => prev.map((row) => (row.key === key ? { ...row, price } : row)));
   };
 
-  const updateSubsidy = (userId: string, type: "food" | "drink", value: string) => {
+  const updateSubsidy = (userId: string, value: string) => {
     setSubsidies((prev) => ({
       ...prev,
-      [userId]: { ...(prev[userId] ?? { food: "", drink: "" }), [type]: value },
+      [userId]: value,
     }));
   };
 
@@ -123,8 +123,7 @@ function BillBuilder({ summaryId }: { summaryId: string }) {
       })),
       subsidies: (ordersQuery.data?.orders ?? []).map((order) => ({
         userId: order.userId,
-        foodSubsidy: Math.max(0, Math.trunc(Number(subsidies[order.userId]?.food ?? 0) || 0)),
-        drinkSubsidy: Math.max(0, Math.trunc(Number(subsidies[order.userId]?.drink ?? 0) || 0)),
+        subsidy: Math.max(0, Math.trunc(Number(subsidies[order.userId] ?? 0) || 0)),
       })),
     };
 
@@ -154,7 +153,7 @@ function BillBuilder({ summaryId }: { summaryId: string }) {
           <Receipt className="h-5 w-5 text-primary" /> Buat tagihan
         </h1>
         <p className="mt-1 text-[13px] text-muted-foreground">
-          Isi harga per menu, lalu subsidi per orang. Subsidi makanan hanya memotong total makanan (sisa hangus).
+          Isi harga per menu, lalu subsidi per orang.
         </p>
       </div>
 
@@ -227,14 +226,14 @@ function BillBuilder({ summaryId }: { summaryId: string }) {
           ) : (
             <div className="divide-y divide-border rounded-md border border-border">
               {ordersQuery.data.orders.map((order) => (
-                <div key={order.id} className="grid gap-2 px-3 py-2.5 sm:grid-cols-[1fr_130px_130px] sm:items-center">
+                <div key={order.id} className="grid gap-2 px-3 py-2.5 sm:grid-cols-[1fr_160px] sm:items-center">
                   <div className="min-w-0">
                     <p className="truncate text-[13px] font-medium">{order.displayName}</p>
                     <p className="text-2xs text-muted-foreground">
                       {order.items.length} item
                     </p>
                   </div>
-                  <Field label="Subsidi makan">
+                  <Field label="Subsidi">
                     <Input
                       type="number"
                       min={0}
@@ -242,20 +241,8 @@ function BillBuilder({ summaryId }: { summaryId: string }) {
                       inputMode="numeric"
                       className="nums h-9 text-right"
                       placeholder="0"
-                      value={subsidies[order.userId]?.food ?? ""}
-                      onChange={(event) => updateSubsidy(order.userId, "food", event.target.value)}
-                    />
-                  </Field>
-                  <Field label="Subsidi minum">
-                    <Input
-                      type="number"
-                      min={0}
-                      step={1000}
-                      inputMode="numeric"
-                      className="nums h-9 text-right"
-                      placeholder="0"
-                      value={subsidies[order.userId]?.drink ?? ""}
-                      onChange={(event) => updateSubsidy(order.userId, "drink", event.target.value)}
+                      value={subsidies[order.userId] ?? ""}
+                      onChange={(event) => updateSubsidy(order.userId, event.target.value)}
                     />
                   </Field>
                 </div>
@@ -272,7 +259,7 @@ function BillBuilder({ summaryId }: { summaryId: string }) {
           <Button variant="outline">Cancel</Button>
         </Link>
         <Button onClick={submit} loading={createBill.isPending} disabled={prices.length === 0}>
-          <Sparkles className="h-4 w-4" /> Calculate bill
+          Calculate bill
         </Button>
       </div>
     </div>
@@ -387,22 +374,22 @@ function BillDetail({ billId }: { billId: string }) {
                 <div className="mt-2 grid grid-cols-2 gap-2">
                   {(
                     [
-                      { label: "Makanan", total: user.foodTotal, subsidy: user.foodSubsidy, payable: user.foodPayable },
-                      { label: "Minuman", total: user.drinkTotal, subsidy: user.drinkSubsidy, payable: user.drinkPayable },
+                      { label: "Makanan", total: user.foodTotal },
+                      { label: "Minuman", total: user.drinkTotal },
                     ] as const
                   ).map((group) => (
                     <div key={group.label} className="rounded border border-border bg-muted/20 px-2 py-1.5">
                       <p className="text-2xs uppercase tracking-wide text-muted-foreground">{group.label}</p>
                       <p className="nums mt-0.5 text-[13px]">{formatRupiah(group.total)}</p>
-                      {group.subsidy > 0 ? (
-                        <p className="nums text-2xs text-success">−{formatRupiah(group.subsidy)}</p>
-                      ) : null}
-                      <p className="nums mt-0.5 border-t border-border pt-0.5 text-2xs text-muted-foreground">
-                        Bayar <span className="font-medium text-foreground">{formatRupiah(group.payable)}</span>
-                      </p>
                     </div>
                   ))}
                 </div>
+                {user.subsidy > 0 ? (
+                  <div className="mt-1.5 flex items-center justify-between rounded border border-border bg-muted/20 px-2 py-1 text-2xs">
+                    <span className="uppercase tracking-wide text-muted-foreground">Subsidi</span>
+                    <span className="nums text-success">−{formatRupiah(user.subsidy)}</span>
+                  </div>
+                ) : null}
               </div>
             ))}
             <div className="flex items-center justify-between bg-muted/40 px-4 py-2.5 text-[13px]">
@@ -412,16 +399,13 @@ function BillDetail({ billId }: { billId: string }) {
           </div>
 
           <div className="hidden overflow-x-auto sm:block">
-            <table className="w-full min-w-[640px] text-left text-[13px]">
+            <table className="w-full text-left text-[13px]">
               <thead>
                 <tr className="border-b border-border bg-muted/50 text-2xs uppercase tracking-wide text-muted-foreground">
                   <th className="px-4 py-2 font-medium">Anggota</th>
-                  <th className="px-2 py-2 text-right font-medium">Makan</th>
-                  <th className="px-2 py-2 text-right font-medium">Subsidi</th>
-                  <th className="px-2 py-2 text-right font-medium">Bayar</th>
-                  <th className="px-2 py-2 text-right font-medium">Minum</th>
-                  <th className="px-2 py-2 text-right font-medium">Subsidi</th>
-                  <th className="px-2 py-2 text-right font-medium">Bayar</th>
+                  <th className="px-3 py-2 text-right font-medium">Makan</th>
+                  <th className="px-3 py-2 text-right font-medium">Minum</th>
+                  <th className="px-3 py-2 text-right font-medium">Subsidi</th>
                   <th className="px-4 py-2 text-right font-medium">Total</th>
                 </tr>
               </thead>
@@ -434,26 +418,16 @@ function BillDetail({ billId }: { billId: string }) {
                         <p className="text-2xs text-muted-foreground">@{user.username}</p>
                       ) : null}
                     </td>
-                    <td className="nums px-2 py-2.5 text-right">{formatRupiah(user.foodTotal)}</td>
+                    <td className="nums px-3 py-2.5 text-right">{formatRupiah(user.foodTotal)}</td>
+                    <td className="nums px-3 py-2.5 text-right">{formatRupiah(user.drinkTotal)}</td>
                     <td
                       className={cn(
-                        "nums px-2 py-2.5 text-right",
-                        user.foodSubsidy > 0 ? "text-success" : "text-muted-foreground",
+                        "nums px-3 py-2.5 text-right",
+                        user.subsidy > 0 ? "text-success" : "text-muted-foreground",
                       )}
                     >
-                      {user.foodSubsidy > 0 ? `−${formatRupiah(user.foodSubsidy)}` : "—"}
+                      {user.subsidy > 0 ? `−${formatRupiah(user.subsidy)}` : "—"}
                     </td>
-                    <td className="nums px-2 py-2.5 text-right">{formatRupiah(user.foodPayable)}</td>
-                    <td className="nums px-2 py-2.5 text-right">{formatRupiah(user.drinkTotal)}</td>
-                    <td
-                      className={cn(
-                        "nums px-2 py-2.5 text-right",
-                        user.drinkSubsidy > 0 ? "text-success" : "text-muted-foreground",
-                      )}
-                    >
-                      {user.drinkSubsidy > 0 ? `−${formatRupiah(user.drinkSubsidy)}` : "—"}
-                    </td>
-                    <td className="nums px-2 py-2.5 text-right">{formatRupiah(user.drinkPayable)}</td>
                     <td className="nums px-4 py-2.5 text-right font-semibold">
                       {formatRupiah(user.payable)}
                     </td>
@@ -463,15 +437,11 @@ function BillDetail({ billId }: { billId: string }) {
               <tfoot>
                 <tr className="border-t border-border bg-muted/40 text-[13px]">
                   <td className="px-4 py-2.5 font-semibold">Total</td>
-                  <td className="nums px-2 py-2.5 text-right">{formatRupiah(bill.totals.food)}</td>
-                  <td className="nums px-2 py-2.5 text-right text-success">
-                    −{formatRupiah(bill.users.reduce((s, u) => s + u.foodSubsidy, 0))}
+                  <td className="nums px-3 py-2.5 text-right">{formatRupiah(bill.totals.food)}</td>
+                  <td className="nums px-3 py-2.5 text-right">{formatRupiah(bill.totals.drink)}</td>
+                  <td className="nums px-3 py-2.5 text-right text-success">
+                    −{formatRupiah(bill.totals.subsidy)}
                   </td>
-                  <td colSpan={2} />
-                  <td className="nums px-2 py-2.5 text-right text-success">
-                    −{formatRupiah(bill.users.reduce((s, u) => s + u.drinkSubsidy, 0))}
-                  </td>
-                  <td />
                   <td className="nums px-4 py-2.5 text-right font-semibold">
                     {formatRupiah(bill.totals.payable)}
                   </td>
@@ -480,8 +450,7 @@ function BillDetail({ billId }: { billId: string }) {
             </table>
           </div>
           <div className="flex items-center gap-2 border-t border-border px-4 py-2.5 text-2xs text-muted-foreground">
-            <UsersRound className="h-3 w-3" /> <span className="nums">{bill.users.length}</span> anggota ·
-            <span> subsidi tidak pindah kategori</span>
+            <UsersRound className="h-3 w-3" /> <span className="nums">{bill.users.length}</span> anggota
           </div>
         </Card>
       </div>
@@ -516,11 +485,8 @@ function billToText(bill: BillResponse): string {
   for (const user of bill.users) {
     lines.push(user.displayName + (user.username ? ` (@${user.username})` : ""));
     lines.push(`  Makan   : ${formatRupiah(user.foodTotal)}`);
-    if (user.foodSubsidy > 0) lines.push(`  Subsidi : -${formatRupiah(user.foodSubsidy)}`);
-    lines.push(`  Bayar   : ${formatRupiah(user.foodPayable)}`);
     lines.push(`  Minum   : ${formatRupiah(user.drinkTotal)}`);
-    if (user.drinkSubsidy > 0) lines.push(`  Subsidi : -${formatRupiah(user.drinkSubsidy)}`);
-    lines.push(`  Bayar   : ${formatRupiah(user.drinkPayable)}`);
+    if (user.subsidy > 0) lines.push(`  Subsidi : -${formatRupiah(user.subsidy)}`);
     lines.push(`  TOTAL   : ${formatRupiah(user.payable)}`);
     lines.push("");
   }

@@ -7,6 +7,7 @@ import { GroupsPage } from "./features/groups/pages/GroupsPage";
 import { GroupPage } from "./features/groups/pages/GroupPage";
 import { VoteFormPage } from "./features/votes/pages/VoteFormPage";
 import { VoteDetailPage } from "./features/votes/pages/VoteDetailPage";
+import { PrintOrdersPage } from "./features/votes/pages/PrintOrdersPage";
 import { SummaryPage } from "./features/summaries/pages/SummaryPage";
 import { BillPage } from "./features/bills/pages/BillPage";
 import { ProfilePage } from "./features/profile/pages/ProfilePage";
@@ -51,6 +52,7 @@ export default function App() {
         <Route path="groups/:groupId/votes/new" element={<VoteFormPage />} />
         <Route path="votes/:voteId" element={<VoteDetailPage />} />
         <Route path="votes/:voteId/edit" element={<VoteFormPage />} />
+        <Route path="votes/:voteId/print" element={<PrintOrdersPage />} />
         <Route path="votes/:voteId/summary" element={<SummaryPage />} />
         <Route path="summaries/:summaryId/bill" element={<BillPage />} />
         <Route path="bills/:billId" element={<BillPage />} />

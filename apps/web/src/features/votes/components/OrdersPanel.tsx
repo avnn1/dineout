@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { ArrowRight, ClipboardList } from "lucide-react";
+import { ArrowRight, ClipboardList, Printer } from "lucide-react";
 import { ITEM_TYPE_LABEL, type ItemType } from "@dineout/shared";
 import { useVoteOrders } from "../queries";
 import { Badge } from "../../../components/ui/badge";
@@ -30,11 +30,20 @@ export function OrdersPanel({ voteId, canRecap }: { voteId: string; canRecap: bo
           </p>
         </div>
         {canRecap ? (
-          <Link to={`/votes/${voteId}/summary`}>
-            <Button variant="outline" size="sm">
-              Recap <ArrowRight className="h-3.5 w-3.5" />
-            </Button>
-          </Link>
+          <div className="flex flex-wrap gap-2">
+            {orders.length > 0 ? (
+              <Link to={`/votes/${voteId}/print`}>
+                <Button variant="outline" size="sm">
+                  <Printer className="h-3.5 w-3.5" /> Cetak pesanan
+                </Button>
+              </Link>
+            ) : null}
+            <Link to={`/votes/${voteId}/summary`}>
+              <Button variant="outline" size="sm">
+                Recap <ArrowRight className="h-3.5 w-3.5" />
+              </Button>
+            </Link>
+          </div>
         ) : null}
       </CardHeader>
       <CardBody className="space-y-4">

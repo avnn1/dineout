@@ -251,8 +251,7 @@ export type BillPriceInput = z.infer<typeof billPriceSchema>;
 
 export const billSubsidySchema = z.object({
   userId: uuidSchema,
-  foodSubsidy: z.number().int().min(0).max(LIMITS.subsidy).default(0),
-  drinkSubsidy: z.number().int().min(0).max(LIMITS.subsidy).default(0),
+  subsidy: z.number().int().min(0).max(LIMITS.subsidy).default(0),
 });
 export type BillSubsidyInput = z.infer<typeof billSubsidySchema>;
 
