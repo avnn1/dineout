@@ -131,12 +131,11 @@ export function computeBill(
 
     const subsidy = subsidyMap.get(order.userId)?.subsidy ?? 0;
     const line = calculateBillLine(foodTotal, drinkTotal, subsidy);
-    const grandTotal = foodTotal + drinkTotal;
 
-    if (subsidy > grandTotal) {
+    if (subsidy > drinkTotal) {
       warnings.push({
         userId: order.userId,
-        message: `Subsidi melebihi total pesanan; sisa Rp${subsidy - grandTotal} hangus.`,
+        message: `Subsidi minuman melebihi total minuman; sisa Rp${subsidy - drinkTotal} hangus.`,
       });
     }
 

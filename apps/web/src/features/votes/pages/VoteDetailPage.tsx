@@ -41,8 +41,8 @@ export function VoteDetailPage() {
     return <FormError>Voting tidak ditemukan atau akses ditolak.</FormError>;
   }
 
-  const { vote, role } = voteQuery.data;
-  const canManage = role === "admin" || role === "mod";
+  const { vote, role, isDisabled = false } = voteQuery.data;
+  const canManage = (role === "admin" || role === "mod") && !isDisabled;
   const isAdmin = role === "admin";
   const isOpen = vote.status === "open";
   const isPending = vote.status === "pending";
@@ -106,6 +106,12 @@ export function VoteDetailPage() {
           ) : null}
         </div>
       </div>
+
+      {isDisabled ? (
+        <div className="rounded-md border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5 text-[13px] text-amber-800">
+          Akun kamu sedang dinonaktifkan sementara untuk dineout ini, jadi kamu tidak bisa ikut vote atau mengisi pesanan.
+        </div>
+      ) : null}
 
       <div className="grid gap-3 sm:grid-cols-2">
         <Card>
@@ -213,7 +219,7 @@ export function VoteDetailPage() {
         </Card>
       </div>
 
-      <PlaceResults vote={vote} />
+      <PlaceResults vote={vote} disabled={isDisabled} />
 
       {isPending ? (
         canManage ? (
@@ -350,6 +356,13 @@ export function VoteDetailPage() {
                     </p>
                   </div>
                 )
+              ) : isDisabled ? (
+                <div className="rounded-md border border-dashed border-border bg-muted/30 px-4 py-6 text-center">
+                  <p className="text-[13px] font-medium">Tidak ikut dineout ini</p>
+                  <p className="mt-1 text-2xs text-muted-foreground">
+                    Akun kamu sedang dinonaktifkan sementara oleh admin untuk dineout ini.
+                  </p>
+                </div>
               ) : myOrder.isLoading ? (
                 <LoadingBlock label="Memuat pesanan" />
               ) : (

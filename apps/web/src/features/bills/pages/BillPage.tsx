@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, Check, Copy, Download, Receipt, UsersRound } from "lucide-react";
 import { toPng } from "html-to-image";
 import {
+  DEFAULT_DRINK_SUBSIDY,
   ITEM_TYPE_LABEL,
   normalizeItemName,
   type BillResponse,
@@ -92,7 +93,7 @@ function BillBuilder({ summaryId }: { summaryId: string }) {
     setSubsidies((prev) => {
       const next = { ...prev };
       for (const order of ordersQuery.data.orders) {
-        if (next[order.userId] === undefined) next[order.userId] = "";
+        if (next[order.userId] === undefined) next[order.userId] = String(DEFAULT_DRINK_SUBSIDY);
       }
       return next;
     });
@@ -153,7 +154,7 @@ function BillBuilder({ summaryId }: { summaryId: string }) {
           <Receipt className="h-5 w-5 text-primary" /> Buat tagihan
         </h1>
         <p className="mt-1 text-[13px] text-muted-foreground">
-          Isi harga per menu, lalu subsidi per orang.
+          Isi harga per menu, lalu subsidi minuman per orang (default Rp10,000, sisa hangus).
         </p>
       </div>
 
@@ -213,9 +214,9 @@ function BillBuilder({ summaryId }: { summaryId: string }) {
 
       <Card>
         <CardHeader>
-          <CardTitle>Subsidi per anggota</CardTitle>
+          <CardTitle>Subsidi minuman per anggota</CardTitle>
           <p className="mt-0.5 text-[13px] text-muted-foreground">
-            Kosongkan jika tidak ada subsidi.
+            Subsidi hanya memotong minuman dan sisa hangus. Ubah ke 0 jika tidak ada subsidi.
           </p>
         </CardHeader>
         <CardBody>
@@ -233,7 +234,7 @@ function BillBuilder({ summaryId }: { summaryId: string }) {
                       {order.items.length} item
                     </p>
                   </div>
-                  <Field label="Subsidi">
+                  <Field label="Subsidi minum">
                     <Input
                       type="number"
                       min={0}
@@ -386,7 +387,7 @@ function BillDetail({ billId }: { billId: string }) {
                 </div>
                 {user.subsidy > 0 ? (
                   <div className="mt-1.5 flex items-center justify-between rounded border border-border bg-muted/20 px-2 py-1 text-2xs">
-                    <span className="uppercase tracking-wide text-muted-foreground">Subsidi</span>
+                    <span className="uppercase tracking-wide text-muted-foreground">Subsidi minum</span>
                     <span className="nums text-success">−{formatRupiah(user.subsidy)}</span>
                   </div>
                 ) : null}
@@ -405,7 +406,7 @@ function BillDetail({ billId }: { billId: string }) {
                   <th className="px-4 py-2 font-medium">Anggota</th>
                   <th className="px-3 py-2 text-right font-medium">Makan</th>
                   <th className="px-3 py-2 text-right font-medium">Minum</th>
-                  <th className="px-3 py-2 text-right font-medium">Subsidi</th>
+                  <th className="px-3 py-2 text-right font-medium">Subsidi minum</th>
                   <th className="px-4 py-2 text-right font-medium">Total</th>
                 </tr>
               </thead>
@@ -450,7 +451,8 @@ function BillDetail({ billId }: { billId: string }) {
             </table>
           </div>
           <div className="flex items-center gap-2 border-t border-border px-4 py-2.5 text-2xs text-muted-foreground">
-            <UsersRound className="h-3 w-3" /> <span className="nums">{bill.users.length}</span> anggota
+            <UsersRound className="h-3 w-3" /> <span className="nums">{bill.users.length}</span> anggota ·{" "}
+            <span>subsidi hanya untuk minuman</span>
           </div>
         </Card>
       </div>
@@ -486,7 +488,7 @@ function billToText(bill: BillResponse): string {
     lines.push(user.displayName + (user.username ? ` (@${user.username})` : ""));
     lines.push(`  Makan   : ${formatRupiah(user.foodTotal)}`);
     lines.push(`  Minum   : ${formatRupiah(user.drinkTotal)}`);
-    if (user.subsidy > 0) lines.push(`  Subsidi : -${formatRupiah(user.subsidy)}`);
+    if (user.subsidy > 0) lines.push(`  Subsidi minum : -${formatRupiah(user.subsidy)}`);
     lines.push(`  TOTAL   : ${formatRupiah(user.payable)}`);
     lines.push("");
   }

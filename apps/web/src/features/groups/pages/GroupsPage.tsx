@@ -94,6 +94,11 @@ export function GroupsPage() {
                       {group.role === "admin" ? "Admin" : "Mod"}
                     </span>
                   ) : null}
+                  {group.isDisabled ? (
+                    <span className="shrink-0 rounded bg-amber-500/10 px-1.5 py-0.5 text-2xs font-semibold text-amber-700">
+                      Dinonaktifkan
+                    </span>
+                  ) : null}
                 </div>
                 <p className="mt-1 text-sm text-muted-foreground">
                   <span className="nums">{group.memberCount}</span> anggota

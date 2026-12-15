@@ -44,7 +44,7 @@ async function serializeBill(bill: BillWithRelations) {
       const member = memberMap.get(t.userId);
       const foodTotal = num(t.foodTotal);
       const drinkTotal = num(t.drinkTotal);
-      const rawSubsidy = num(t.foodSubsidy) + num(t.drinkSubsidy);
+      const rawSubsidy = num(t.drinkSubsidy);
       return {
         userId: t.userId,
         displayName: member?.user.displayName ?? "(removed member)",
@@ -59,12 +59,11 @@ async function serializeBill(bill: BillWithRelations) {
 
   const warnings: Array<{ userId?: string; message: string }> = [];
   for (const user of rawUsers) {
-    const orderTotal = user.foodTotal + user.drinkTotal;
-    if (user.rawSubsidy > orderTotal) {
+    if (user.rawSubsidy > user.drinkTotal) {
       warnings.push({
         userId: user.userId,
-        message: `${user.displayName}: subsidi melebihi total pesanan, sisa ${formatRupiah(
-          user.rawSubsidy - orderTotal,
+        message: `${user.displayName}: subsidi minuman melebihi total minuman, sisa ${formatRupiah(
+          user.rawSubsidy - user.drinkTotal,
         )} hangus.`,
       });
     }
@@ -72,7 +71,7 @@ async function serializeBill(bill: BillWithRelations) {
 
   const users = rawUsers.map(({ rawSubsidy, ...user }) => ({
     ...user,
-    subsidy: Math.min(rawSubsidy, user.foodTotal + user.drinkTotal),
+    subsidy: Math.min(rawSubsidy, user.drinkTotal),
   }));
 
   return {

@@ -75,6 +75,7 @@ model GroupMember {
   groupId    String    @map("group_id") @db.Char(36)
   userId     String    @map("user_id") @db.Char(36)
   role       GroupRole
+  isDisabled Boolean   @default(false) @map("is_disabled")
   username   String?   @db.VarChar(50)
   joinedAt   DateTime  @default(now()) @map("joined_at")
 

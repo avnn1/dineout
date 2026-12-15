@@ -3,22 +3,23 @@ import { calculateBillLine } from "@dineout/shared";
 import { computeBill } from "../src/services/bill.js";
 
 describe("calculateBillLine", () => {
-  it("memotong minuman ketika hanya ada pesanan minuman", () => {
-    const line = calculateBillLine(0, 13_000, 10_000);
-    expect(line.drinkPayable).toBe(3_000);
-    expect(line.payable).toBe(3_000);
+  it("memotong minuman 5k dengan subsidi 10k, sisa 5k hangus", () => {
+    const line = calculateBillLine(0, 5_000, 10_000);
+    expect(line.drinkPayable).toBe(0);
+    expect(line.payable).toBe(0);
   });
 
-  it("memotong total gabungan makanan dan minuman dengan satu subsidi", () => {
-    const line = calculateBillLine(8_000, 5_000, 10_000);
-    expect(line.foodPayable).toBe(0);
-    expect(line.drinkPayable).toBe(3_000);
-    expect(line.payable).toBe(3_000);
+  it("memotong minuman 15k dengan subsidi 10k sehingga bayar 5k", () => {
+    const line = calculateBillLine(0, 15_000, 10_000);
+    expect(line.drinkPayable).toBe(5_000);
+    expect(line.payable).toBe(5_000);
   });
 
-  it("memotong total pesanan makanan dan minuman sekaligus", () => {
-    const line = calculateBillLine(20_000, 13_000, 15_000);
-    expect(line.payable).toBe(18_000);
+  it("subsidi hanya memotong minuman dan tidak memotong makanan", () => {
+    const line = calculateBillLine(20_000, 5_000, 10_000);
+    expect(line.foodPayable).toBe(20_000);
+    expect(line.drinkPayable).toBe(0);
+    expect(line.payable).toBe(20_000);
   });
 
   it("tidak pernah menghasilkan nilai negatif", () => {
@@ -35,14 +36,14 @@ describe("computeBill", () => {
     { itemType: "drink" as const, name: "Es Jeruk", price: 8_000 },
   ];
 
-  it("menghitung total per user dari qty dan harga", () => {
+  it("menghitung total per user dari qty dan harga dengan subsidi minuman", () => {
     const result = computeBill(
       [
         {
           userId: "u1",
           items: [
             { itemType: "food", name: "Nasi Goreng", qty: 2 },
-            { itemType: "drink", name: "Es Teh Manis", qty: 1 },
+            { itemType: "drink", name: "Es Teh Manis", qty: 3 },
           ],
         },
       ],
@@ -52,9 +53,9 @@ describe("computeBill", () => {
 
     expect(result.rows[0]).toMatchObject({
       foodTotal: 50_000,
-      drinkTotal: 5_000,
+      drinkTotal: 15_000,
       subsidy: 10_000,
-      payable: 45_000,
+      payable: 55_000,
     });
     expect(result.warnings).toHaveLength(0);
   });
@@ -87,13 +88,21 @@ describe("computeBill", () => {
     expect(result.warnings.some((w) => w.message.includes("Sate Kambing"))).toBe(true);
   });
 
-  it("menandai sisa subsidi yang hangus", () => {
+  it("menandai sisa subsidi minuman yang hangus tanpa memotong makanan", () => {
     const result = computeBill(
-      [{ userId: "u1", items: [{ itemType: "food", name: "Ayam Geprek", qty: 1 }] }],
+      [
+        {
+          userId: "u1",
+          items: [
+            { itemType: "food", name: "Ayam Geprek", qty: 1 },
+            { itemType: "drink", name: "Es Teh Manis", qty: 1 },
+          ],
+        },
+      ],
       prices,
-      [{ userId: "u1", subsidy: 30_000 }],
+      [{ userId: "u1", subsidy: 10_000 }],
     );
-    expect(result.rows[0].payable).toBe(0);
+    expect(result.rows[0].payable).toBe(20_000);
     expect(result.warnings.some((w) => w.message.includes("hangus"))).toBe(true);
   });
 });

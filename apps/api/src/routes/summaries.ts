@@ -80,7 +80,8 @@ async function saveSummary(
 router.post("/votes/:id/summaries/manual", async (req, res, next) => {
   try {
     const user = req.currentUser!;
-    const { vote, role } = await getVoteAccess(user.id, req.params.id);
+    const { vote, role, isDisabled } = await getVoteAccess(user.id, req.params.id);
+    if (isDisabled) throw forbidden("Akun kamu sedang dinonaktifkan sementara untuk dineout ini");
     if (role !== "admin" && role !== "mod") throw forbidden();
     if (new Date() < vote.voteDeadline) {
       throw badRequest("Voting is still open. A recap can be created once the voting deadline passes.");

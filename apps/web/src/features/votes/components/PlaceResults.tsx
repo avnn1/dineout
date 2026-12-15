@@ -10,7 +10,13 @@ import { cn, hostOf, initials } from "../../../lib/utils";
 import { useAuth } from "../../auth/use-auth";
 import { useCastBallot, useRemoveBallot } from "../queries";
 
-export function PlaceResults({ vote }: { vote: VoteSummary }) {
+export function PlaceResults({
+  vote,
+  disabled = false,
+}: {
+  vote: VoteSummary;
+  disabled?: boolean;
+}) {
   const { me } = useAuth();
   const castBallot = useCastBallot(vote.id);
   const removeBallot = useRemoveBallot(vote.id);
@@ -24,7 +30,7 @@ export function PlaceResults({ vote }: { vote: VoteSummary }) {
   if (vote.options.length === 0) return null;
 
   const choose = (optionId: string) => {
-    if (!isOpen || busy) return;
+    if (!isOpen || busy || disabled) return;
     setError(null);
     castBallot.mutate(optionId, { onError: (err) => setError(errorMessage(err)) });
   };
@@ -67,7 +73,7 @@ export function PlaceResults({ vote }: { vote: VoteSummary }) {
             const selected = vote.myOptionId === option.id;
             const winner = resultsReady && option.isWinner;
             const eliminated = option.eliminatedRound !== null;
-            const canPick = isOpen && !eliminated;
+            const canPick = isOpen && !eliminated && !disabled;
             const share = Math.round((option.voteCount / maxVotes) * 100);
 
             const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -198,11 +204,13 @@ export function PlaceResults({ vote }: { vote: VoteSummary }) {
         {isOpen ? (
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
             <p className="text-2xs text-muted-foreground">
-              {vote.myOptionId
-                ? "Pilihan tersimpan, masih bisa diubah sebelum batas waktu."
-                : "Belum memilih tempat."}
+              {disabled
+                ? "Akun kamu dinonaktifkan sementara untuk dineout ini."
+                : vote.myOptionId
+                  ? "Pilihan tersimpan, masih bisa diubah sebelum batas waktu."
+                  : "Belum memilih tempat."}
             </p>
-            {vote.myOptionId ? (
+            {vote.myOptionId && !disabled ? (
               <Button
                 type="button"
                 variant="ghost"

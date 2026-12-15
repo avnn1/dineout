@@ -26,7 +26,8 @@ export function GroupPage() {
 
   const tab = searchParams.get("tab") ?? "active";
   const role = group.data?.group.role;
-  const canManageVotes = role === "admin" || role === "mod";
+  const isDisabled = Boolean(group.data?.group.isDisabled);
+  const canManageVotes = (role === "admin" || role === "mod") && !isDisabled;
   const isGroupAdmin = role === "admin";
 
   const activeVotes = votes.data?.votes.filter((v) => v.status !== "closed") ?? [];
@@ -63,7 +64,7 @@ export function GroupPage() {
         </div>
 
         <div className="flex flex-wrap gap-2">
-          {tab === "requests" ? (
+          {tab === "requests" && !isDisabled ? (
             <Button size="sm" onClick={() => setRequestOpen(true)}>
               <MapPinPlus className="h-3.5 w-3.5" /> Request place
             </Button>
@@ -73,7 +74,7 @@ export function GroupPage() {
               <UserPlus className="h-3.5 w-3.5" /> Add members
             </Button>
           ) : null}
-          {tab !== "members" && tab !== "requests" ? (
+          {tab !== "members" && tab !== "requests" && !isDisabled ? (
             <Button variant="outline" size="sm" onClick={() => setRequestOpen(true)}>
               <MapPinPlus className="h-3.5 w-3.5" /> Request place
             </Button>
@@ -87,6 +88,12 @@ export function GroupPage() {
           ) : null}
         </div>
       </div>
+
+      {isDisabled ? (
+        <div className="rounded-md border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5 text-[13px] text-amber-800">
+          Akun kamu sedang dinonaktifkan sementara untuk dineout ini. Kamu tidak bisa ikut vote, request tempat, atau mengisi pesanan.
+        </div>
+      ) : null}
 
       {group.isError ? (
         <FormError>Gagal memuat grup. Pastikan kamu terdaftar sebagai anggota.</FormError>

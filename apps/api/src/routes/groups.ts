@@ -4,6 +4,7 @@ import {
   bulkMembersSchema,
   createGroupSchema,
   memberRoleSchema,
+  memberStatusSchema,
   resetMemberPasswordSchema,
   uuidSchema,
   type BulkMemberRow,
@@ -72,6 +73,7 @@ router.get("/", async (req, res, next) => {
         adminId: m.group.adminId,
         createdAt: m.group.createdAt.toISOString(),
         role: m.role,
+        isDisabled: m.isDisabled,
         memberCount: m.group._count.members,
         activeVoteCount: activeMap.get(m.groupId) ?? 0,
       })),
@@ -140,6 +142,7 @@ router.post("/", requireAdminAccount, async (req, res, next) => {
         adminId: group.adminId,
         createdAt: group.createdAt.toISOString(),
         role: "admin",
+        isDisabled: false,
         memberCount: 1 + inherited.length,
         activeVoteCount: 0,
       },
@@ -164,6 +167,7 @@ router.get("/:groupId", requireGroupMember(), async (req, res, next) => {
         createdAt: group.createdAt.toISOString(),
         timezone: group.timezone,
         role: req.membership!.role,
+        isDisabled: req.membership!.isDisabled,
         memberCount: group._count.members,
         voteCount: group._count.votes,
       },
@@ -200,6 +204,7 @@ router.get("/:groupId/members", requireGroupMember(), async (req, res, next) => 
         email: isAdmin ? m.user.email : null,
         accountType: m.user.accountType,
         role: m.role,
+        isDisabled: m.isDisabled,
         joinedAt: m.joinedAt.toISOString(),
       })),
     });
@@ -309,6 +314,42 @@ router.patch(
         data: { role: input.role },
       });
       res.json({ member: { userId, role: updated.role } });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+router.patch(
+  "/:groupId/members/:userId/status",
+  requireGroupMember(),
+  requireGroupRole("admin"),
+  async (req, res, next) => {
+    try {
+      const userId = uuidSchema.parse(req.params.userId);
+      const groupId = req.params.groupId;
+      const input = memberStatusSchema.parse(req.body);
+
+      const member = await prisma.groupMember.findUnique({
+        where: { groupId_userId: { groupId, userId } },
+      });
+      if (!member) throw notFound("Member not found");
+      if (member.role === "admin") throw badRequest("Admin tidak bisa dinonaktifkan");
+
+      const updated = await prisma.$transaction(async (tx) => {
+        const nextMember = await tx.groupMember.update({
+          where: { groupId_userId: { groupId, userId } },
+          data: { isDisabled: input.isDisabled },
+        });
+        if (input.isDisabled) {
+          await tx.voteBallot.deleteMany({
+            where: { userId, vote: { groupId, voteDeadline: { gt: new Date() } } },
+          });
+        }
+        return nextMember;
+      });
+
+      res.json({ member: { userId, isDisabled: updated.isDisabled } });
     } catch (err) {
       next(err);
     }

@@ -15,7 +15,12 @@ import { prisma } from "../db/prisma.js";
 import { randomId } from "../lib/crypto.js";
 import { badRequest, forbidden, notFound } from "../lib/errors.js";
 import { deleteMenuImage, saveMenuImage, uploadMenuImage } from "../lib/upload.js";
-import { requireAuth, requireGroupMember, requireGroupRole } from "../middleware/auth.js";
+import {
+  requireActiveMember,
+  requireAuth,
+  requireGroupMember,
+  requireGroupRole,
+} from "../middleware/auth.js";
 import { getVoteAccess, serializeVote, voteBallotsInclude } from "../services/access.js";
 
 const router = Router();
@@ -69,6 +74,7 @@ router.post(
   "/groups/:groupId/votes",
   requireGroupMember(),
   requireGroupRole("admin", "mod"),
+  requireActiveMember,
   async (req, res, next) => {
     try {
       const user = req.currentUser!;
@@ -118,7 +124,7 @@ router.post(
 router.get("/votes/:id", async (req, res, next) => {
   try {
     const userId = req.currentUser!.id;
-    const { vote, role } = await getVoteAccess(userId, req.params.id);
+    const { vote, role, isDisabled } = await getVoteAccess(userId, req.params.id);
     const [detail, orderCount, mine] = await Promise.all([
       loadVoteDetail(vote.id),
       prisma.voteOrder.count({ where: { voteId: vote.id } }),
@@ -134,6 +140,7 @@ router.get("/votes/:id", async (req, res, next) => {
         hasMyOrder: Boolean(mine),
       }),
       role,
+      isDisabled,
     });
   } catch (err) {
     next(err);
@@ -143,7 +150,8 @@ router.get("/votes/:id", async (req, res, next) => {
 router.patch("/votes/:id", async (req, res, next) => {
   try {
     const user = req.currentUser!;
-    const { vote, role } = await getVoteAccess(user.id, req.params.id);
+    const { vote, role, isDisabled } = await getVoteAccess(user.id, req.params.id);
+    if (isDisabled) throw forbidden("Akun kamu sedang dinonaktifkan sementara untuk dineout ini");
     if (role !== "admin" && role !== "mod") {
       throw forbidden("Your role can’t do this");
     }
@@ -198,7 +206,10 @@ router.patch("/votes/:id", async (req, res, next) => {
 router.put("/votes/:id/ballot", async (req, res, next) => {
   try {
     const userId = req.currentUser!.id;
-    const { vote } = await getVoteAccess(userId, req.params.id);
+    const { vote, isDisabled } = await getVoteAccess(userId, req.params.id);
+    if (isDisabled) {
+      throw forbidden("Akun kamu sedang dinonaktifkan sementara untuk dineout ini");
+    }
     if (new Date() >= vote.voteDeadline) {
       throw badRequest("The voting deadline has passed, so picks can’t change");
     }
@@ -226,7 +237,10 @@ router.put("/votes/:id/ballot", async (req, res, next) => {
 router.delete("/votes/:id/ballot", async (req, res, next) => {
   try {
     const userId = req.currentUser!.id;
-    const { vote } = await getVoteAccess(userId, req.params.id);
+    const { vote, isDisabled } = await getVoteAccess(userId, req.params.id);
+    if (isDisabled) {
+      throw forbidden("Akun kamu sedang dinonaktifkan sementara untuk dineout ini");
+    }
     if (new Date() >= vote.voteDeadline) {
       throw badRequest("The voting deadline has passed, so picks can’t change");
     }
@@ -242,7 +256,8 @@ router.delete("/votes/:id/ballot", async (req, res, next) => {
 router.post("/votes/:id/runoff", async (req, res, next) => {
   try {
     const user = req.currentUser!;
-    const { vote, role } = await getVoteAccess(user.id, req.params.id);
+    const { vote, role, isDisabled } = await getVoteAccess(user.id, req.params.id);
+    if (isDisabled) throw forbidden("Akun kamu sedang dinonaktifkan sementara untuk dineout ini");
     if (role !== "admin" && role !== "mod") {
       throw forbidden("Your role can’t do this");
     }
@@ -311,7 +326,8 @@ router.put("/votes/:id/menu", uploadMenuImage.single("menuImage"), async (req, r
   let oldImage: string | null = null;
   try {
     const user = req.currentUser!;
-    const { vote, role } = await getVoteAccess(user.id, req.params.id);
+    const { vote, role, isDisabled } = await getVoteAccess(user.id, req.params.id);
+    if (isDisabled) throw forbidden("Akun kamu sedang dinonaktifkan sementara untuk dineout ini");
     if (role !== "admin" && role !== "mod") {
       throw forbidden("Your role can’t do this");
     }
@@ -389,7 +405,8 @@ router.put("/votes/:id/menu", uploadMenuImage.single("menuImage"), async (req, r
 router.patch("/votes/:id/order-deadline", async (req, res, next) => {
   try {
     const user = req.currentUser!;
-    const { vote, role } = await getVoteAccess(user.id, req.params.id);
+    const { vote, role, isDisabled } = await getVoteAccess(user.id, req.params.id);
+    if (isDisabled) throw forbidden("Akun kamu sedang dinonaktifkan sementara untuk dineout ini");
     if (role !== "admin") {
       throw forbidden("Only admins can extend the order deadline");
     }
@@ -460,7 +477,10 @@ router.get("/votes/:id/orders/me", async (req, res, next) => {
 router.put("/votes/:id/orders/me", async (req, res, next) => {
   try {
     const userId = req.currentUser!.id;
-    const { vote } = await getVoteAccess(userId, req.params.id);
+    const { vote, isDisabled } = await getVoteAccess(userId, req.params.id);
+    if (isDisabled) {
+      throw forbidden("Akun kamu sedang dinonaktifkan sementara untuk dineout ini");
+    }
     const status = voteStatusAt(
       new Date(),
       vote.voteDeadline,
@@ -562,7 +582,7 @@ router.get("/votes/:id/orders", async (req, res, next) => {
 
     const ordererIds = new Set(orders.map((o) => o.userId));
     const notOrdered = members
-      .filter((m) => !ordererIds.has(m.userId))
+      .filter((m) => !m.isDisabled && !ordererIds.has(m.userId))
       .map((m) => ({
         userId: m.userId,
         displayName: m.user.displayName,

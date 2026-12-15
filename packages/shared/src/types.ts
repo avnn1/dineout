@@ -16,6 +16,7 @@ export interface GroupSummary {
   adminId: string;
   createdAt: string;
   role: Role;
+  isDisabled: boolean;
   memberCount: number;
   activeVoteCount: number;
 }
@@ -26,6 +27,7 @@ export interface MemberRow {
   username: string | null;
   email: string | null;
   role: Role;
+  isDisabled: boolean;
   joinedAt: string;
 }
 

@@ -13,7 +13,7 @@ import {
   saveRequestMenuFile,
   uploadRequestMenuFile,
 } from "../lib/upload.js";
-import { requireAuth, requireGroupMember } from "../middleware/auth.js";
+import { requireActiveMember, requireAuth, requireGroupMember } from "../middleware/auth.js";
 import { getGroupMembership, voteImageUrl } from "../services/access.js";
 
 const router = Router();
@@ -96,6 +96,7 @@ router.get("/groups/:groupId/place-requests", requireGroupMember(), async (req, 
 router.post(
   "/groups/:groupId/place-requests",
   requireGroupMember(),
+  requireActiveMember,
   uploadRequestMenuFile.single("menuFile"),
   async (req, res, next) => {
     let savedPath: string | null = null;
@@ -143,9 +144,9 @@ router.patch("/place-requests/:id/review", async (req, res, next) => {
     const existing = await prisma.placeRequest.findUnique({ where: { id } });
     if (!existing) throw notFound("Request tempat tidak ditemukan");
 
-    const role = await getGroupMembership(req.currentUser!.id, existing.groupId);
-    if (!role) throw forbidden("Kamu bukan anggota grup ini");
-    if (role !== "admin") throw forbidden("Hanya admin yang bisa menyetujui request tempat");
+    const membership = await getGroupMembership(req.currentUser!.id, existing.groupId);
+    if (!membership) throw forbidden("Kamu bukan anggota grup ini");
+    if (membership.role !== "admin") throw forbidden("Hanya admin yang bisa menyetujui request tempat");
 
     const updated = await prisma.placeRequest.update({
       where: { id },
@@ -169,12 +170,15 @@ router.delete("/place-requests/:id", async (req, res, next) => {
     const existing = await prisma.placeRequest.findUnique({ where: { id } });
     if (!existing) throw notFound("Request tempat tidak ditemukan");
 
-    const role = await getGroupMembership(req.currentUser!.id, existing.groupId);
-    if (!role) throw forbidden("Kamu bukan anggota grup ini");
+    const membership = await getGroupMembership(req.currentUser!.id, existing.groupId);
+    if (!membership) throw forbidden("Kamu bukan anggota grup ini");
+    if (membership.isDisabled) {
+      throw forbidden("Akun kamu sedang dinonaktifkan sementara untuk dineout ini");
+    }
 
     const isOwnerPending =
       existing.requestedById === req.currentUser!.id && existing.status === "pending";
-    if (role !== "admin" && !isOwnerPending) {
+    if (membership.role !== "admin" && !isOwnerPending) {
       throw badRequest("Request ini tidak bisa dihapus");
     }
 

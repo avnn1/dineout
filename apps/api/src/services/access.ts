@@ -8,21 +8,29 @@ import {
 import { prisma } from "../db/prisma.js";
 import { forbidden, notFound } from "../lib/errors.js";
 
+export interface GroupMembershipInfo {
+  role: GroupRole;
+  isDisabled: boolean;
+}
+
 export async function getGroupMembership(
   userId: string,
   groupId: string,
-): Promise<GroupRole | null> {
+): Promise<GroupMembershipInfo | null> {
   const row = await prisma.groupMember.findUnique({
     where: { groupId_userId: { groupId, userId } },
-    select: { role: true },
+    select: { role: true, isDisabled: true },
   });
-  return row?.role ?? null;
+  return row ? { role: row.role, isDisabled: row.isDisabled } : null;
 }
 
-export async function assertGroupMember(userId: string, groupId: string): Promise<GroupRole> {
-  const role = await getGroupMembership(userId, groupId);
-  if (!role) throw forbidden("You aren’t a member of this group");
-  return role;
+export async function assertGroupMember(
+  userId: string,
+  groupId: string,
+): Promise<GroupMembershipInfo> {
+  const membership = await getGroupMembership(userId, groupId);
+  if (!membership) throw forbidden("You aren’t a member of this group");
+  return membership;
 }
 
 export async function assertGroupRole(
@@ -30,7 +38,7 @@ export async function assertGroupRole(
   groupId: string,
   roles: GroupRole[],
 ): Promise<GroupRole> {
-  const role = await assertGroupMember(userId, groupId);
+  const { role } = await assertGroupMember(userId, groupId);
   if (!roles.includes(role)) throw forbidden("Your role can’t do this");
   return role;
 }
@@ -38,11 +46,11 @@ export async function assertGroupRole(
 export async function getVoteAccess(
   userId: string,
   voteId: string,
-): Promise<{ vote: Vote; role: GroupRole }> {
+): Promise<{ vote: Vote; role: GroupRole; isDisabled: boolean }> {
   const vote = await prisma.vote.findUnique({ where: { id: voteId } });
   if (!vote) throw notFound("Vote not found");
-  const role = await assertGroupMember(userId, vote.groupId);
-  return { vote, role };
+  const { role, isDisabled } = await assertGroupMember(userId, vote.groupId);
+  return { vote, role, isDisabled };
 }
 
 export function voteImageUrl(path: string | null): string | null {

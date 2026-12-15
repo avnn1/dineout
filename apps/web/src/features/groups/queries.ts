@@ -9,6 +9,7 @@ export interface GroupDetail {
   createdAt: string;
   timezone: string;
   role: Role;
+  isDisabled: boolean;
   memberCount: number;
   voteCount: number;
 }
@@ -79,6 +80,19 @@ export function useSetMemberRole(groupId: string) {
       api.patch(`/groups/${groupId}/members/${userId}/role`, { role }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["group", groupId, "members"] });
+    },
+  });
+}
+
+export function useSetMemberStatus(groupId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ userId, isDisabled }: { userId: string; isDisabled: boolean }) =>
+      api.patch(`/groups/${groupId}/members/${userId}/status`, { isDisabled }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["group", groupId, "members"] });
+      queryClient.invalidateQueries({ queryKey: ["group", groupId] });
+      queryClient.invalidateQueries({ queryKey: ["groups"] });
     },
   });
 }

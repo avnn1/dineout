@@ -6,7 +6,7 @@ declare global {
     interface Request {
       auth?: AccessClaims;
       currentUser?: User;
-      membership?: { groupId: string; role: GroupRole };
+      membership?: { groupId: string; role: GroupRole; isDisabled: boolean };
     }
   }
 }

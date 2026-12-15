@@ -1,11 +1,17 @@
 import { useState } from "react";
-import { KeyRound, Shield, ShieldOff, Trash2 } from "lucide-react";
+import { Ban, KeyRound, Shield, ShieldOff, Trash2, UserCheck } from "lucide-react";
 import type { MemberRow } from "@dineout/shared";
 import { Button } from "../../../components/ui/button";
 import { Badge, RoleBadge } from "../../../components/ui/badge";
 import { Dialog } from "../../../components/ui/dialog";
 import { Field, FormError, Input } from "../../../components/ui/form";
-import { useMembers, useRemoveMember, useResetMemberPassword, useSetMemberRole } from "../queries";
+import {
+  useMembers,
+  useRemoveMember,
+  useResetMemberPassword,
+  useSetMemberRole,
+  useSetMemberStatus,
+} from "../queries";
 import { errorMessage } from "../../../lib/api";
 import { toast } from "../../../lib/store";
 import { initials } from "../../../lib/utils";
@@ -14,6 +20,7 @@ import { LoadingBlock, EmptyState } from "../../../components/ui/feedback";
 export function MembersTab({ groupId, canManage }: { groupId: string; canManage: boolean }) {
   const members = useMembers(groupId);
   const roleMutation = useSetMemberRole(groupId);
+  const statusMutation = useSetMemberStatus(groupId);
   const passwordMutation = useResetMemberPassword(groupId);
   const removeMutation = useRemoveMember(groupId);
   const [resetTarget, setResetTarget] = useState<MemberRow | null>(null);
@@ -33,13 +40,18 @@ export function MembersTab({ groupId, canManage }: { groupId: string; canManage:
     <div className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
       {members.data.members.map((member) => (
         <div key={member.userId} className="flex items-center gap-3 px-4 py-3">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-muted text-2xs font-semibold">
+          <span
+            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-muted text-2xs font-semibold ${
+              member.isDisabled ? "opacity-55" : ""
+            }`}
+          >
             {initials(member.displayName)}
           </span>
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-1.5">
+          <div className={`min-w-0 flex-1 ${member.isDisabled ? "opacity-65" : ""}`}>
+            <div className="flex flex-wrap items-center gap-1.5">
               <p className="truncate text-[13px] font-medium">{member.displayName}</p>
               <RoleBadge role={member.role} />
+              {member.isDisabled ? <Badge variant="warning">Dinonaktifkan</Badge> : null}
             </div>
             <p className="mt-0.5 truncate text-2xs text-muted-foreground">
               {member.username ? `@${member.username}` : member.email ?? "akun admin"}
@@ -48,6 +60,34 @@ export function MembersTab({ groupId, canManage }: { groupId: string; canManage:
 
           {canManage && member.role !== "admin" ? (
             <div className="flex items-center gap-1">
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label={member.isDisabled ? "Aktifkan kembali" : "Disable sementara"}
+                title={member.isDisabled ? "Aktifkan kembali" : "Disable sementara"}
+                disabled={statusMutation.isPending}
+                onClick={() =>
+                  statusMutation.mutate(
+                    { userId: member.userId, isDisabled: !member.isDisabled },
+                    {
+                      onSuccess: () =>
+                        toast(
+                          member.isDisabled
+                            ? `${member.displayName} diaktifkan kembali`
+                            : `${member.displayName} dinonaktifkan sementara`,
+                          { variant: "success" },
+                        ),
+                      onError: (err) => toast(errorMessage(err), { variant: "error" }),
+                    },
+                  )
+                }
+              >
+                {member.isDisabled ? (
+                  <UserCheck className="h-4 w-4 text-success" />
+                ) : (
+                  <Ban className="h-4 w-4 text-amber-700" />
+                )}
+              </Button>
               <Button
                 variant="ghost"
                 size="icon"
@@ -213,7 +253,7 @@ export function MembersTab({ groupId, canManage }: { groupId: string; canManage:
       <div className="flex items-center gap-2 bg-muted/40 px-4 py-2.5">
         <Badge variant="outline">Info</Badge>
         <p className="text-2xs text-muted-foreground">
-          Mod bisa buat & ubah voting. Hanya admin yang bisa buat tagihan.
+          Mod bisa buat & ubah voting. Anggota yang di-disable sementara tidak bisa vote atau ikut pesan.
         </p>
       </div>
     </div>

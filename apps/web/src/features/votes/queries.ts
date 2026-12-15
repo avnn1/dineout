@@ -21,7 +21,7 @@ export function useGroupVotes(groupId: string | undefined) {
 export function useVote(voteId: string | undefined) {
   return useQuery({
     queryKey: ["vote", voteId],
-    queryFn: () => api.get<{ vote: VoteSummary; role: Role }>(`/votes/${voteId}`),
+    queryFn: () => api.get<{ vote: VoteSummary; role: Role; isDisabled?: boolean }>(`/votes/${voteId}`),
     enabled: Boolean(voteId),
     refetchInterval: 60_000,
   });

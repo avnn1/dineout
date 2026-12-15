@@ -48,7 +48,7 @@ export function requireGroupMember(paramName = "groupId") {
 
       const membership = await prisma.groupMember.findUnique({
         where: { groupId_userId: { groupId, userId: user.id } },
-        select: { groupId: true, role: true },
+        select: { groupId: true, role: true, isDisabled: true },
       });
       if (!membership) throw forbidden("You aren’t a member of this group");
 
@@ -58,6 +58,14 @@ export function requireGroupMember(paramName = "groupId") {
       next(err);
     }
   };
+}
+
+export function requireActiveMember(req: Request, _res: Response, next: NextFunction) {
+  if (!req.membership) return next(forbidden("You aren’t a member of this group"));
+  if (req.membership.isDisabled) {
+    return next(forbidden("Akun kamu sedang dinonaktifkan sementara untuk dineout ini"));
+  }
+  next();
 }
 
 export function requireGroupRole(...roles: GroupRole[]) {

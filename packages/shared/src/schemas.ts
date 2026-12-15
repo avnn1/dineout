@@ -101,6 +101,11 @@ export const memberRoleSchema = z.object({
 });
 export type MemberRoleInput = z.infer<typeof memberRoleSchema>;
 
+export const memberStatusSchema = z.object({
+  isDisabled: z.boolean(),
+});
+export type MemberStatusInput = z.infer<typeof memberStatusSchema>;
+
 export const resetMemberPasswordSchema = z.object({
   newPassword: password,
 });
