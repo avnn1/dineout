@@ -267,6 +267,11 @@ export const createBillSchema = z.object({
 });
 export type CreateBillInput = z.infer<typeof createBillSchema>;
 
+export const billPaymentStatusSchema = z.object({
+  isPaid: z.boolean(),
+});
+export type BillPaymentStatusInput = z.infer<typeof billPaymentStatusSchema>;
+
 export const apiErrorSchema = z.object({
   error: z.object({ code: z.string(), message: z.string() }),
 });

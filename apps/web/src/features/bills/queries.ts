@@ -38,3 +38,29 @@ export function useCreateBill(summaryId: string) {
     },
   });
 }
+
+export function useSetBillUserPayment(billId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ userId, isPaid }: { userId: string; isPaid: boolean }) =>
+      api.patch<{ user: { userId: string; isPaid: boolean; paidAt: string | null } }>(
+        `/bills/${billId}/users/${userId}/payment`,
+        { isPaid },
+      ),
+    onSuccess: (data) => {
+      queryClient.setQueryData<{ bill: BillResponse }>(["bill", billId], (prev) => {
+        if (!prev) return prev;
+        return {
+          bill: {
+            ...prev.bill,
+            users: prev.bill.users.map((u) =>
+              u.userId === data.user.userId
+                ? { ...u, isPaid: data.user.isPaid, paidAt: data.user.paidAt }
+                : u,
+            ),
+          },
+        };
+      });
+    },
+  });
+}

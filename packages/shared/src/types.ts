@@ -164,6 +164,8 @@ export interface BillUserTotalRow {
   subsidy: number;
   taxAmount: number;
   payable: number;
+  isPaid: boolean;
+  paidAt: string | null;
 }
 
 export interface BillResponse {

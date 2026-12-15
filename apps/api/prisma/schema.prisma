@@ -265,8 +265,10 @@ model BillUserTotal {
   drinkSubsidy BigInt @default(0) @map("drink_subsidy")
   foodPayable  BigInt @default(0) @map("food_payable")
   drinkPayable BigInt @default(0) @map("drink_payable")
-  taxAmount    BigInt @default(0) @map("tax_amount")
-  payable      BigInt @default(0)
+  taxAmount    BigInt    @default(0) @map("tax_amount")
+  payable      BigInt    @default(0)
+  isPaid       Boolean   @default(false) @map("is_paid")
+  paidAt       DateTime? @map("paid_at")
 
   bill Bill @relation(fields: [billId], references: [id], onDelete: Cascade)
 

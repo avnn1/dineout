@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import { MapPinPlus, Plus, UserPlus, UsersRound } from "lucide-react";
+import { MapPinPlus, Plus, Search, UserPlus, UsersRound, X } from "lucide-react";
 import { useGroup } from "../queries";
 import { useGroupVotes } from "../../votes/queries";
 import { usePlaceRequests } from "../../place-requests/queries";
@@ -14,7 +14,14 @@ import { MembersTab } from "../components/MembersTab";
 import { BulkMembersDialog } from "../components/BulkMembersDialog";
 import { PlaceRequestsTab } from "../../place-requests/components/PlaceRequestsTab";
 import { PlaceRequestDialog } from "../../place-requests/components/PlaceRequestDialog";
-import { FormError } from "../../../components/ui/form";
+import { FormError, Input } from "../../../components/ui/form";
+
+function getVoteYear(dateStr: string): string {
+  return new Intl.DateTimeFormat("en-US", {
+    timeZone: "Asia/Jakarta",
+    year: "numeric",
+  }).format(new Date(dateStr));
+}
 
 export function GroupPage() {
   const { groupId } = useParams<{ groupId: string }>();
@@ -24,6 +31,9 @@ export function GroupPage() {
   const placeRequests = usePlaceRequests(groupId);
   const [bulkOpen, setBulkOpen] = useState(false);
   const [requestOpen, setRequestOpen] = useState(false);
+  const [historySearch, setHistorySearch] = useState("");
+  const [historyYear, setHistoryYear] = useState("all");
+  const [historyPlace, setHistoryPlace] = useState("all");
 
   const tab = searchParams.get("tab") ?? "active";
   const role = group.data?.group.role;
@@ -32,7 +42,40 @@ export function GroupPage() {
   const isGroupAdmin = role === "admin";
 
   const activeVotes = votes.data?.votes.filter((v) => v.status !== "closed") ?? [];
-  const historyVotes = votes.data?.votes.filter((v) => v.status === "closed") ?? [];
+  const historyVotes = useMemo(
+    () => votes.data?.votes.filter((v) => v.status === "closed") ?? [],
+    [votes.data?.votes],
+  );
+  const historyYears = useMemo(() => {
+    const years = new Set(
+      historyVotes.map((v) => getVoteYear(v.orderDeadline ?? v.voteDeadline ?? v.createdAt)),
+    );
+    return [...years].sort((a, b) => b.localeCompare(a));
+  }, [historyVotes]);
+  const historyPlaces = useMemo(() => {
+    const places = new Set(historyVotes.map((v) => v.storeName.trim()).filter(Boolean));
+    return [...places].sort((a, b) => a.localeCompare(b));
+  }, [historyVotes]);
+  const filteredHistory = useMemo(() => {
+    const query = historySearch.trim().toLowerCase();
+    return historyVotes.filter((v) => {
+      const year = getVoteYear(v.orderDeadline ?? v.voteDeadline ?? v.createdAt);
+      if (historyYear !== "all" && year !== historyYear) return false;
+      if (historyPlace !== "all" && v.storeName.trim() !== historyPlace) return false;
+      if (!query) return true;
+      return (
+        v.storeName.toLowerCase().includes(query) ||
+        v.options.some((o) => o.name.toLowerCase().includes(query))
+      );
+    });
+  }, [historyVotes, historySearch, historyYear, historyPlace]);
+  const hasHistoryFilter =
+    historySearch.trim().length > 0 || historyYear !== "all" || historyPlace !== "all";
+  const resetHistoryFilters = () => {
+    setHistorySearch("");
+    setHistoryYear("all");
+    setHistoryPlace("all");
+  };
   const pendingRequests =
     placeRequests.data?.requests.filter((r) => r.status === "pending").length ?? 0;
 
@@ -143,10 +186,90 @@ export function GroupPage() {
         ) : historyVotes.length === 0 ? (
           <EmptyState title="Belum ada riwayat" description="Voting yang sudah selesai muncul di sini." />
         ) : (
-          <div className="grid gap-3">
-            {historyVotes.map((vote) => (
-              <VoteCard key={vote.id} vote={vote} />
-            ))}
+          <div className="space-y-3">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+              <div className="relative flex-1">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  value={historySearch}
+                  onChange={(event) => setHistorySearch(event.target.value)}
+                  placeholder="Cari riwayat tempat dineout…"
+                  className="pl-9 pr-8"
+                  aria-label="Cari riwayat tempat dineout"
+                />
+                {historySearch ? (
+                  <button
+                    type="button"
+                    onClick={() => setHistorySearch("")}
+                    aria-label="Hapus pencarian"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                ) : null}
+              </div>
+
+              <div className="flex flex-wrap gap-2">
+                <select
+                  value={historyYear}
+                  onChange={(event) => setHistoryYear(event.target.value)}
+                  aria-label="Filter tahun"
+                  className="h-9 rounded-md border border-input bg-card px-3 text-[13px] text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <option value="all">Semua tahun</option>
+                  {historyYears.map((year) => (
+                    <option key={year} value={year}>
+                      {year}
+                    </option>
+                  ))}
+                </select>
+
+                <select
+                  value={historyPlace}
+                  onChange={(event) => setHistoryPlace(event.target.value)}
+                  aria-label="Filter tempat"
+                  className="h-9 max-w-[200px] truncate rounded-md border border-input bg-card px-3 text-[13px] text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <option value="all">Semua tempat</option>
+                  {historyPlaces.map((place) => (
+                    <option key={place} value={place}>
+                      {place}
+                    </option>
+                  ))}
+                </select>
+
+                {hasHistoryFilter ? (
+                  <Button type="button" variant="ghost" size="sm" onClick={resetHistoryFilters}>
+                    Reset
+                  </Button>
+                ) : null}
+              </div>
+            </div>
+
+            {hasHistoryFilter ? (
+              <p className="text-2xs text-muted-foreground">
+                Menampilkan <span className="nums">{filteredHistory.length}</span> dari{" "}
+                <span className="nums">{historyVotes.length}</span> riwayat
+              </p>
+            ) : null}
+
+            {filteredHistory.length === 0 ? (
+              <EmptyState
+                title="Riwayat tidak ditemukan"
+                description="Coba ubah kata kunci pencarian atau filter tahun dan tempat."
+                action={
+                  <Button type="button" variant="outline" size="sm" onClick={resetHistoryFilters}>
+                    Reset filter
+                  </Button>
+                }
+              />
+            ) : (
+              <div className="grid gap-3">
+                {filteredHistory.map((vote) => (
+                  <VoteCard key={vote.id} vote={vote} />
+                ))}
+              </div>
+            )}
           </div>
         )
       ) : null}

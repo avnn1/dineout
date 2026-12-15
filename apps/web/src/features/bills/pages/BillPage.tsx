@@ -1,17 +1,20 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { Check, Copy, Download, Receipt, UsersRound } from "lucide-react";
+import { Check, Copy, Download, FileSpreadsheet, Receipt, UsersRound } from "lucide-react";
 import { toPng } from "html-to-image";
 import {
   DEFAULT_DRINK_SUBSIDY,
   ITEM_TYPE_LABEL,
+  buildXlsx,
   normalizeItemName,
   type BillResponse,
+  type ExcelColumn,
+  type ExcelRow,
   type ItemType,
 } from "@dineout/shared";
 import { useSummary } from "../../summaries/queries";
 import { useVoteOrders } from "../../votes/queries";
-import { useBill, useCreateBill } from "../queries";
+import { useBill, useCreateBill, useSetBillUserPayment } from "../queries";
 import { BackButton } from "../../../components/ui/back-button";
 import { Button } from "../../../components/ui/button";
 import { Badge } from "../../../components/ui/badge";
@@ -301,6 +304,7 @@ function BillBuilder({ summaryId }: { summaryId: string }) {
 
 function BillDetail({ billId }: { billId: string }) {
   const query = useBill(billId);
+  const paymentMutation = useSetBillUserPayment(billId);
   const captureRef = useRef<HTMLDivElement>(null);
   const [copied, setCopied] = useState(false);
   const [downloading, setDownloading] = useState(false);
@@ -311,6 +315,87 @@ function BillDetail({ billId }: { billId: string }) {
 
   if (query.isLoading) return <LoadingBlock label="Memuat tagihan" />;
   if (query.isError || !bill) return <FormError>Tagihan tidak ditemukan.</FormError>;
+
+  const paidUsers = bill.users.filter((u) => u.isPaid);
+
+  const togglePaid = (userId: string, current: boolean) => {
+    paymentMutation.mutate(
+      { userId, isPaid: !current },
+      {
+        onSuccess: (res) => {
+          toast(res.user.isPaid ? "Ditandai sudah bayar" : "Status bayar dibatalkan", {
+            variant: "success",
+          });
+        },
+        onError: (err) => toast(errorMessage(err), { variant: "error" }),
+      },
+    );
+  };
+
+  const handleExportExcel = () => {
+    if (paidUsers.length === 0) {
+      toast("Tandai minimal 1 anggota sudah bayar dulu", { variant: "error" });
+      return;
+    }
+
+    const columns: ExcelColumn[] = [
+      { header: "No", width: 6 },
+      { header: "Nama", width: 24 },
+      { header: "Username", width: 18 },
+      { header: "Makan", width: 14, numeric: true },
+      { header: "Minum", width: 14, numeric: true },
+      { header: "Subsidi Minum", width: 16, numeric: true },
+      ...(bill.taxPercent > 0
+        ? [{ header: `Pajak (${bill.taxPercent}%)`, width: 15, numeric: true }]
+        : []),
+      { header: "Total Bayar", width: 16, numeric: true },
+      { header: "Status", width: 14 },
+      { header: "Waktu Bayar", width: 20 },
+    ];
+
+    const rows: ExcelRow[] = paidUsers.map((user, index) => ({
+      values: [
+        index + 1,
+        user.displayName,
+        user.username ? `@${user.username}` : "-",
+        user.foodTotal,
+        user.drinkTotal,
+        user.subsidy,
+        ...(bill.taxPercent > 0 ? [user.taxAmount] : []),
+        user.payable,
+        "Sudah bayar",
+        user.paidAt ? formatDate(user.paidAt) : "-",
+      ],
+    }));
+
+    rows.push({
+      bold: true,
+      values: [
+        "",
+        "TOTAL SUDAH BAYAR",
+        `${paidUsers.length} orang`,
+        paidUsers.reduce((s, u) => s + u.foodTotal, 0),
+        paidUsers.reduce((s, u) => s + u.drinkTotal, 0),
+        paidUsers.reduce((s, u) => s + u.subsidy, 0),
+        ...(bill.taxPercent > 0 ? [paidUsers.reduce((s, u) => s + u.taxAmount, 0)] : []),
+        paidUsers.reduce((s, u) => s + u.payable, 0),
+        "",
+        "",
+      ],
+    });
+
+    const bytes = buildXlsx("Sudah Bayar", columns, rows);
+    const blob = new Blob([bytes.slice()], {
+      type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `sudah-bayar-${bill.storeName.toLowerCase().replace(/\s+/g, "-")}.xlsx`;
+    link.click();
+    URL.revokeObjectURL(url);
+    toast(`Export ${paidUsers.length} data sudah bayar`, { variant: "success" });
+  };
 
   const handleCopy = async () => {
     await copyText(text);
@@ -352,10 +437,18 @@ function BillDetail({ billId }: { billId: string }) {
             {bill.storeName} · {formatDate(bill.createdAt)}
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button variant="outline" size="sm" onClick={handleCopy}>
             {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
             {copied ? "Copied" : "Copy text"}
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleExportExcel}
+            title="Export list yang sudah bayar ke Excel"
+          >
+            <FileSpreadsheet className="h-3.5 w-3.5" /> Export Excel
           </Button>
           <Button size="sm" onClick={handleDownload} loading={downloading}>
             <Download className="h-3.5 w-3.5" /> Download image
@@ -402,7 +495,23 @@ function BillDetail({ billId }: { billId: string }) {
                       <p className="text-2xs text-muted-foreground">@{user.username}</p>
                     ) : null}
                   </div>
-                  <p className="nums shrink-0 text-[13px] font-semibold">{formatRupiah(user.payable)}</p>
+                  <div className="flex shrink-0 items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={paymentMutation.isPending}
+                      onClick={() => togglePaid(user.userId, user.isPaid)}
+                      className={cn(
+                        "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-2xs font-medium transition-colors",
+                        user.isPaid
+                          ? "border-success/40 bg-success/10 text-success"
+                          : "border-border bg-muted/40 text-muted-foreground hover:text-foreground",
+                      )}
+                    >
+                      {user.isPaid ? <Check className="h-3 w-3" /> : null}
+                      {user.isPaid ? "Sudah bayar" : "Belum"}
+                    </button>
+                    <p className="nums text-[13px] font-semibold">{formatRupiah(user.payable)}</p>
+                  </div>
                 </div>
                 <div className="mt-2 grid grid-cols-2 gap-2">
                   {(
@@ -451,6 +560,7 @@ function BillDetail({ billId }: { billId: string }) {
                     <th className="px-3 py-2 text-right font-medium">Pajak ({bill.taxPercent}%)</th>
                   ) : null}
                   <th className="px-4 py-2 text-right font-medium">Total</th>
+                  <th className="px-4 py-2 text-right font-medium">Status</th>
                 </tr>
               </thead>
               <tbody>
@@ -480,6 +590,27 @@ function BillDetail({ billId }: { billId: string }) {
                     <td className="nums px-4 py-2.5 text-right font-semibold">
                       {formatRupiah(user.payable)}
                     </td>
+                    <td className="px-4 py-2.5 text-right">
+                      <button
+                        type="button"
+                        disabled={paymentMutation.isPending}
+                        onClick={() => togglePaid(user.userId, user.isPaid)}
+                        title={
+                          user.isPaid && user.paidAt
+                            ? `Dibayar ${formatDate(user.paidAt)}`
+                            : "Tandai sudah bayar"
+                        }
+                        className={cn(
+                          "inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-2xs font-medium transition-colors",
+                          user.isPaid
+                            ? "border-success/40 bg-success/10 text-success"
+                            : "border-border bg-card text-muted-foreground hover:border-foreground/30 hover:text-foreground",
+                        )}
+                      >
+                        {user.isPaid ? <Check className="h-3 w-3" /> : null}
+                        {user.isPaid ? "Sudah bayar" : "Belum"}
+                      </button>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -499,12 +630,16 @@ function BillDetail({ billId }: { billId: string }) {
                   <td className="nums px-4 py-2.5 text-right font-semibold">
                     {formatRupiah(bill.totals.payable)}
                   </td>
+                  <td className="nums px-4 py-2.5 text-right text-2xs text-muted-foreground">
+                    {paidUsers.length}/{bill.users.length} lunas
+                  </td>
                 </tr>
               </tfoot>
             </table>
           </div>
-          <div className="flex items-center gap-2 border-t border-border px-4 py-2.5 text-2xs text-muted-foreground">
+          <div className="flex flex-wrap items-center gap-2 border-t border-border px-4 py-2.5 text-2xs text-muted-foreground">
             <UsersRound className="h-3 w-3" /> <span className="nums">{bill.users.length}</span> anggota ·{" "}
+            <span className="nums">{paidUsers.length}</span> sudah bayar ·{" "}
             <span>subsidi hanya untuk minuman</span>
           </div>
         </Card>
@@ -538,7 +673,11 @@ function billToText(bill: BillResponse): string {
   lines.push(new Date(bill.createdAt).toLocaleString("id-ID", { timeZone: "Asia/Jakarta" }));
   lines.push("");
   for (const user of bill.users) {
-    lines.push(user.displayName + (user.username ? ` (@${user.username})` : ""));
+    lines.push(
+      user.displayName +
+        (user.username ? ` (@${user.username})` : "") +
+        (user.isPaid ? " [Sudah bayar]" : ""),
+    );
     lines.push(`  Makan   : ${formatRupiah(user.foodTotal)}`);
     lines.push(`  Minum   : ${formatRupiah(user.drinkTotal)}`);
     if (user.subsidy > 0) lines.push(`  Subsidi minum : -${formatRupiah(user.subsidy)}`);

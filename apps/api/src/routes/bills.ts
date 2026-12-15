@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { createBillSchema, formatRupiah } from "@dineout/shared";
+import { billPaymentStatusSchema, createBillSchema, formatRupiah, uuidSchema } from "@dineout/shared";
 import { prisma } from "../db/prisma.js";
 import { randomId } from "../lib/crypto.js";
 import { badRequest, forbidden, notFound } from "../lib/errors.js";
@@ -31,6 +31,8 @@ type BillWithRelations = {
     drinkPayable: bigint;
     taxAmount: bigint;
     payable: bigint;
+    isPaid: boolean;
+    paidAt: Date | null;
   }>;
 };
 
@@ -56,6 +58,8 @@ async function serializeBill(bill: BillWithRelations) {
         rawSubsidy,
         taxAmount: num(t.taxAmount),
         payable: num(t.payable),
+        isPaid: t.isPaid,
+        paidAt: t.paidAt?.toISOString() ?? null,
       };
     })
     .sort((a, b) => a.displayName.localeCompare(b.displayName));
@@ -213,6 +217,39 @@ router.get("/bills/:id", async (req, res, next) => {
     if (!bill) throw notFound("Bill not found");
     await assertGroupRole(req.currentUser!.id, bill.vote.groupId, ["admin"]);
     res.json({ bill: await serializeBill(bill) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.patch("/bills/:id/users/:userId/payment", async (req, res, next) => {
+  try {
+    const billId = uuidSchema.parse(req.params.id);
+    const userId = uuidSchema.parse(req.params.userId);
+    const input = billPaymentStatusSchema.parse(req.body);
+
+    const bill = await prisma.bill.findUnique({
+      where: { id: billId },
+      include: { vote: { select: { groupId: true } } },
+    });
+    if (!bill) throw notFound("Bill not found");
+    await assertGroupRole(req.currentUser!.id, bill.vote.groupId, ["admin"]);
+
+    const updated = await prisma.billUserTotal.update({
+      where: { billId_userId: { billId, userId } },
+      data: {
+        isPaid: input.isPaid,
+        paidAt: input.isPaid ? new Date() : null,
+      },
+    });
+
+    res.json({
+      user: {
+        userId: updated.userId,
+        isPaid: updated.isPaid,
+        paidAt: updated.paidAt?.toISOString() ?? null,
+      },
+    });
   } catch (err) {
     next(err);
   }
