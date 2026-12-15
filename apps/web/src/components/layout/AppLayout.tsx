@@ -1,5 +1,5 @@
-import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
-import { LogOut, UserRound, UsersRound } from "lucide-react";
+import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { Home, LogOut, UserRound, UsersRound } from "lucide-react";
 import { useAuth } from "../../features/auth/use-auth";
 import { PasswordPromptDialog } from "../../features/auth/components/PasswordPromptDialog";
 import { BrandMark } from "./BrandMark";
@@ -9,6 +9,7 @@ import { cn, initials } from "../../lib/utils";
 export function AppLayout() {
   const { me, logout } = useAuth();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
 
   const handleLogout = async () => {
     await logout();
@@ -28,6 +29,13 @@ export function AppLayout() {
           </Link>
 
           <div className="flex items-center gap-1.5">
+            {pathname !== "/" ? (
+              <Link to="/">
+                <Button variant="outline" size="sm">
+                  <Home className="h-3.5 w-3.5" /> Main menu
+                </Button>
+              </Link>
+            ) : null}
             <Link to="/profile" aria-label="Profil" title={me?.user.displayName ?? "Profil"}>
               <Button variant="ghost" size="icon">
                 {me ? (
