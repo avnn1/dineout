@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ArrowLeft, ArrowRight, ListChecks, Printer, Receipt } from "lucide-react";
+import { ArrowRight, ListChecks, Printer, Receipt } from "lucide-react";
 import type { OrderSummary, SummaryItemInput } from "@dineout/shared";
 import { ITEM_TYPE_LABEL } from "@dineout/shared";
 import { useVote } from "../../votes/queries";
 import { useVoteOrders } from "../../votes/queries";
 import { useSaveManualSummary, useSummaries } from "../queries";
 import { useVoteBills } from "../../bills/queries";
+import { BackButton } from "../../../components/ui/back-button";
 import { Button } from "../../../components/ui/button";
 import { Badge } from "../../../components/ui/badge";
 import { Card, CardBody, CardHeader, CardTitle } from "../../../components/ui/card";
@@ -44,12 +45,7 @@ export function SummaryPage() {
   if (!canEdit) {
     return (
       <div className="space-y-4">
-        <Link
-          to={`/votes/${vote.id}`}
-          className="inline-flex items-center gap-1.5 text-[13px] text-muted-foreground hover:text-foreground"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" /> Kembali
-        </Link>
+        <BackButton fallback={`/votes/${vote.id}`} />
         <FormError>Hanya admin dan mod yang bisa buka rekap dan tagihan.</FormError>
       </div>
     );
@@ -77,12 +73,7 @@ export function SummaryPage() {
 
   return (
     <div className="space-y-5">
-      <Link
-        to={`/votes/${vote.id}`}
-        className="inline-flex items-center gap-1.5 text-[13px] text-muted-foreground hover:text-foreground"
-      >
-        <ArrowLeft className="h-3.5 w-3.5" /> Kembali
-      </Link>
+      <BackButton fallback={`/votes/${vote.id}`} />
 
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { changePasswordSchema, updateProfileSchema } from "@dineout/shared";
 import { useAuth } from "../../auth/use-auth";
+import { BackButton } from "../../../components/ui/back-button";
 import { Button } from "../../../components/ui/button";
 import { RoleBadge } from "../../../components/ui/badge";
 import { Card, CardBody, CardFooter, CardHeader, CardTitle } from "../../../components/ui/card";
@@ -65,6 +66,7 @@ export function ProfilePage() {
 
   return (
     <div className="space-y-5">
+      <BackButton fallback="/" />
       <div className="t-enter">
         <h1 className="text-2xl font-semibold tracking-[-0.025em]">Profil & pengaturan</h1>
         <p className="mt-1 text-sm text-muted-foreground">

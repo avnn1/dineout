@@ -263,6 +263,7 @@ export type BillSubsidyInput = z.infer<typeof billSubsidySchema>;
 export const createBillSchema = z.object({
   prices: z.array(billPriceSchema).min(1, "Add at least one price").max(200),
   subsidies: z.array(billSubsidySchema).max(200).default([]),
+  taxPercent: z.number().min(0, "Pajak tidak boleh negatif").max(LIMITS.taxPercent, "Pajak maks. 100%").default(0),
 });
 export type CreateBillInput = z.infer<typeof createBillSchema>;
 

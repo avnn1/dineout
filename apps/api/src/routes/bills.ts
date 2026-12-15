@@ -16,6 +16,7 @@ type BillWithRelations = {
   id: string;
   voteId: string;
   summaryId: string;
+  taxPercent: number;
   createdBy: string;
   createdAt: Date;
   vote: { storeName: string; groupId: string };
@@ -28,6 +29,7 @@ type BillWithRelations = {
     drinkSubsidy: bigint;
     foodPayable: bigint;
     drinkPayable: bigint;
+    taxAmount: bigint;
     payable: bigint;
   }>;
 };
@@ -52,6 +54,7 @@ async function serializeBill(bill: BillWithRelations) {
         foodTotal,
         drinkTotal,
         rawSubsidy,
+        taxAmount: num(t.taxAmount),
         payable: num(t.payable),
       };
     })
@@ -79,6 +82,7 @@ async function serializeBill(bill: BillWithRelations) {
     voteId: bill.voteId,
     summaryId: bill.summaryId,
     storeName: bill.vote.storeName,
+    taxPercent: bill.taxPercent,
     createdAt: bill.createdAt.toISOString(),
     createdBy: bill.createdBy,
     prices: bill.prices.map((p) => ({
@@ -93,6 +97,7 @@ async function serializeBill(bill: BillWithRelations) {
       drink: users.reduce((s, u) => s + u.drinkTotal, 0),
       payable: users.reduce((s, u) => s + u.payable, 0),
       subsidy: users.reduce((s, u) => s + u.subsidy, 0),
+      tax: users.reduce((s, u) => s + u.taxAmount, 0),
     },
     warnings,
   };
@@ -134,6 +139,7 @@ router.post("/summaries/:id/bills", async (req, res, next) => {
       })),
       input.prices,
       input.subsidies,
+      input.taxPercent,
     );
 
     if (computation.rows.length === 0) {
@@ -147,6 +153,7 @@ router.post("/summaries/:id/bills", async (req, res, next) => {
           id: billId,
           voteId: summary.voteId,
           summaryId: summary.id,
+          taxPercent: input.taxPercent,
           createdBy: user.id,
         },
       });
@@ -170,6 +177,7 @@ router.post("/summaries/:id/bills", async (req, res, next) => {
           drinkSubsidy: BigInt(row.drinkSubsidy),
           foodPayable: BigInt(row.foodPayable),
           drinkPayable: BigInt(row.drinkPayable),
+          taxAmount: BigInt(row.taxAmount),
           payable: BigInt(row.payable),
         })),
       });

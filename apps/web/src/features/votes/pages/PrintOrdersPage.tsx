@@ -1,9 +1,10 @@
 import { useMemo, useRef, useState } from "react";
-import { Link, useLocation, useParams } from "react-router-dom";
-import { ArrowLeft, Check, ClipboardList, Copy, Download, UsersRound } from "lucide-react";
+import { useLocation, useParams } from "react-router-dom";
+import { Check, ClipboardList, Copy, Download, UsersRound } from "lucide-react";
 import { toPng } from "html-to-image";
 import { ITEM_TYPE_LABEL, normalizeItemName, type ItemType, type OrderRow } from "@dineout/shared";
 import { useVote, useVoteOrders } from "../queries";
+import { BackButton } from "../../../components/ui/back-button";
 import { Badge } from "../../../components/ui/badge";
 import { Button } from "../../../components/ui/button";
 import { Card, CardBody, CardHeader, CardTitle } from "../../../components/ui/card";
@@ -146,17 +147,11 @@ export function PrintOrdersPage() {
   if (voteQuery.isError || !vote) return <FormError>Voting tidak ditemukan.</FormError>;
 
   const backTo = fromSummary ? `/votes/${vote.id}/summary` : `/votes/${vote.id}`;
-  const backLabel = fromSummary ? "Kembali ke rekap" : "Kembali ke voting";
 
   if (!canView) {
     return (
       <div className="space-y-4">
-        <Link
-          to={`/votes/${vote.id}`}
-          className="inline-flex items-center gap-1.5 text-[13px] text-muted-foreground hover:text-foreground"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" /> Kembali
-        </Link>
+        <BackButton fallback={`/votes/${vote.id}`} />
         <FormError>Hanya admin dan mod yang bisa cetak pesanan.</FormError>
       </div>
     );
@@ -193,12 +188,7 @@ export function PrintOrdersPage() {
 
   return (
     <div className="space-y-5">
-      <Link
-        to={backTo}
-        className="inline-flex items-center gap-1.5 text-[13px] text-muted-foreground hover:text-foreground"
-      >
-        <ArrowLeft className="h-3.5 w-3.5" /> {backLabel}
-      </Link>
+      <BackButton fallback={backTo} />
 
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>

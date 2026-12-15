@@ -110,9 +110,25 @@ model Vote {
   orders       VoteOrder[]
   summaries    OrderSummary[]
   bills        Bill[]
+  menuFiles    VoteMenuFile[]
 
   @@index([groupId])
   @@map("votes")
+}
+
+model VoteMenuFile {
+  id        String   @id @db.Char(36)
+  voteId    String   @map("vote_id") @db.Char(36)
+  filePath  String   @map("file_path") @db.VarChar(255)
+  fileType  String   @map("file_type") @db.VarChar(20)
+  fileName  String   @map("file_name") @db.VarChar(200)
+  sortOrder Int      @default(0) @map("sort_order") @db.SmallInt
+  createdAt DateTime @default(now()) @map("created_at")
+
+  vote Vote @relation(fields: [voteId], references: [id], onDelete: Cascade)
+
+  @@index([voteId])
+  @@map("vote_menu_files")
 }
 
 model VoteOption {
@@ -209,11 +225,12 @@ model OrderSummaryItem {
 }
 
 model Bill {
-  id        String   @id @db.Char(36)
-  voteId    String   @map("vote_id") @db.Char(36)
-  summaryId String   @map("summary_id") @db.Char(36)
-  createdBy String   @map("created_by") @db.Char(36)
-  createdAt DateTime @default(now()) @map("created_at")
+  id         String   @id @db.Char(36)
+  voteId     String   @map("vote_id") @db.Char(36)
+  summaryId  String   @map("summary_id") @db.Char(36)
+  taxPercent Float    @default(0) @map("tax_percent")
+  createdBy  String   @map("created_by") @db.Char(36)
+  createdAt  DateTime @default(now()) @map("created_at")
 
   vote    Vote           @relation(fields: [voteId], references: [id], onDelete: Cascade)
   summary OrderSummary   @relation(fields: [summaryId], references: [id], onDelete: Cascade)
@@ -248,6 +265,7 @@ model BillUserTotal {
   drinkSubsidy BigInt @default(0) @map("drink_subsidy")
   foodPayable  BigInt @default(0) @map("food_payable")
   drinkPayable BigInt @default(0) @map("drink_payable")
+  taxAmount    BigInt @default(0) @map("tax_amount")
   payable      BigInt @default(0)
 
   bill Bill @relation(fields: [billId], references: [id], onDelete: Cascade)
@@ -286,10 +304,26 @@ model PlaceRequest {
   createdAt     DateTime           @default(now()) @map("created_at")
   updatedAt     DateTime           @default(now()) @updatedAt @map("updated_at")
 
-  group       Group @relation(fields: [groupId], references: [id], onDelete: Cascade)
-  requestedBy User  @relation("PlaceRequester", fields: [requestedById], references: [id], onDelete: Cascade)
-  reviewedBy  User? @relation("PlaceReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  group       Group                  @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  requestedBy User                   @relation("PlaceRequester", fields: [requestedById], references: [id], onDelete: Cascade)
+  reviewedBy  User?                  @relation("PlaceReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  menuFiles   PlaceRequestMenuFile[]
 
   @@index([groupId, status])
   @@map("place_requests")
+}
+
+model PlaceRequestMenuFile {
+  id             String   @id @db.Char(36)
+  placeRequestId String   @map("place_request_id") @db.Char(36)
+  filePath       String   @map("file_path") @db.VarChar(255)
+  fileType       String   @map("file_type") @db.VarChar(20)
+  fileName       String   @map("file_name") @db.VarChar(200)
+  sortOrder      Int      @default(0) @map("sort_order") @db.SmallInt
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  placeRequest PlaceRequest @relation(fields: [placeRequestId], references: [id], onDelete: Cascade)
+
+  @@index([placeRequestId])
+  @@map("place_request_menu_files")
 }

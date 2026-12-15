@@ -26,6 +26,12 @@ describe("calculateBillLine", () => {
     const line = calculateBillLine(0, 0, 100_000);
     expect(line.payable).toBe(0);
   });
+
+  it("menghitung pajak persen dari subtotal makanan dan minuman", () => {
+    const line = calculateBillLine(20_000, 15_000, 10_000, 10);
+    expect(line.taxAmount).toBe(3_500);
+    expect(line.payable).toBe(28_500);
+  });
 });
 
 describe("computeBill", () => {

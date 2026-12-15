@@ -1,9 +1,10 @@
-import { Check, ExternalLink, FileText, MapPin, Phone, Plus, Trash2, X } from "lucide-react";
+import { Check, ExternalLink, MapPin, Phone, Plus, Trash2, X } from "lucide-react";
 import type { PlaceRequestStatus } from "@dineout/shared";
 import { useAuth } from "../../auth/use-auth";
 import { Badge } from "../../../components/ui/badge";
 import { Button } from "../../../components/ui/button";
 import { EmptyState, LoadingBlock } from "../../../components/ui/feedback";
+import { MenuFilesViewer } from "../../../components/ui/menu-files";
 import { errorMessage } from "../../../lib/api";
 import { toast } from "../../../lib/store";
 import { formatDateShort, hostOf } from "../../../lib/utils";
@@ -89,34 +90,8 @@ export function PlaceRequestsTab({
                   ) : null}
                 </div>
 
-                {item.menuFileUrl ? (
-                  item.menuFileType === "pdf" ? (
-                    <a
-                      href={item.menuFileUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="t-btn inline-flex items-center gap-1.5 rounded-md border border-border bg-muted/40 px-3 py-2 text-[13px] font-medium text-foreground hover:bg-muted"
-                    >
-                      <FileText className="h-4 w-4 text-primary" />
-                      <span className="max-w-[220px] truncate">
-                        {item.menuFileName ?? "Menu PDF"}
-                      </span>
-                      <ExternalLink className="h-3 w-3 text-muted-foreground" />
-                    </a>
-                  ) : (
-                    <a
-                      href={item.menuFileUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="t-media-zoom inline-block rounded-lg border border-border bg-muted/30"
-                    >
-                      <img
-                        src={item.menuFileUrl}
-                        alt={`Menu ${item.name}`}
-                        className="max-h-48 object-contain"
-                      />
-                    </a>
-                  )
+                {item.menuFiles.length > 0 ? (
+                  <MenuFilesViewer files={item.menuFiles} storeName={item.name} compact />
                 ) : null}
 
                 <p className="text-2xs text-muted-foreground">

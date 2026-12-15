@@ -94,7 +94,7 @@ export function useRemoveBallot(voteId: string) {
 export interface UploadVoteMenuPayload {
   menuText: string;
   orderDeadline: string;
-  menuImage?: File | null;
+  menuFiles?: File[];
 }
 
 export function useUploadVoteMenu(voteId: string) {
@@ -104,7 +104,9 @@ export function useUploadVoteMenu(voteId: string) {
       const form = new FormData();
       form.append("menuText", payload.menuText);
       form.append("orderDeadline", payload.orderDeadline);
-      if (payload.menuImage) form.append("menuImage", payload.menuImage);
+      for (const file of payload.menuFiles ?? []) {
+        form.append("menuFiles", file);
+      }
       return api.upload<{ vote: VoteSummary }>(`/votes/${voteId}/menu`, form, "PUT");
     },
     onSuccess: (data) => {

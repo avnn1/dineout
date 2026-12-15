@@ -14,7 +14,7 @@ export interface CreatePlaceRequestPayload {
   name: string;
   mapsUrl: string;
   contact?: string;
-  menuFile?: File | null;
+  menuFiles?: File[];
 }
 
 export function useCreatePlaceRequest(groupId: string) {
@@ -25,7 +25,9 @@ export function useCreatePlaceRequest(groupId: string) {
       form.append("name", payload.name);
       form.append("mapsUrl", payload.mapsUrl);
       if (payload.contact) form.append("contact", payload.contact);
-      if (payload.menuFile) form.append("menuFile", payload.menuFile);
+      for (const file of payload.menuFiles ?? []) {
+        form.append("menuFiles", file);
+      }
       return api.upload<{ request: PlaceRequestItem }>(`/groups/${groupId}/place-requests`, form, "POST");
     },
     onSuccess: () => {

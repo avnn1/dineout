@@ -60,6 +60,11 @@ export function errorHandler(err: unknown, _req: Request, res: Response, _next: 
       .status(400)
       .json({ error: { code: "FILE_TOO_LARGE", message: "Ukuran file melebihi batas" } });
   }
+  if (message.includes("Too many files")) {
+    return res
+      .status(400)
+      .json({ error: { code: "TOO_MANY_FILES", message: "Jumlah file menu melebihi batas (maks. 10)" } });
+  }
 
   logger.error({ err }, "unhandled error");
   return res

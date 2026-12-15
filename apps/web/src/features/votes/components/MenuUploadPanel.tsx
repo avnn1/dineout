@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
-import { ImagePlus, Trophy, Utensils, X } from "lucide-react";
+import { useState } from "react";
+import { Trophy, Utensils } from "lucide-react";
 import type { VoteSummary } from "@dineout/shared";
 import { Button } from "../../../components/ui/button";
 import { Card, CardBody, CardHeader, CardTitle } from "../../../components/ui/card";
 import { Field, FormError, Input, Textarea } from "../../../components/ui/form";
+import { MenuFilesPicker } from "../../../components/ui/menu-files";
 import { errorMessage } from "../../../lib/api";
 import { defaultOrderDeadline, formatDate, fromJakartaInput } from "../../../lib/utils";
 import { useUploadVoteMenu } from "../queries";
@@ -12,19 +13,8 @@ export function MenuUploadPanel({ vote }: { vote: VoteSummary }) {
   const upload = useUploadVoteMenu(vote.id);
   const [menuText, setMenuText] = useState("");
   const [orderDeadline, setOrderDeadline] = useState(defaultOrderDeadline());
-  const [imageFile, setImageFile] = useState<File | null>(null);
-  const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const [menuFiles, setMenuFiles] = useState<File[]>([]);
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!imageFile) {
-      setImagePreview(null);
-      return;
-    }
-    const url = URL.createObjectURL(imageFile);
-    setImagePreview(url);
-    return () => URL.revokeObjectURL(url);
-  }, [imageFile]);
 
   const winner = vote.options.find((option) => option.id === vote.winnerOptionId);
 
@@ -34,8 +24,8 @@ export function MenuUploadPanel({ vote }: { vote: VoteSummary }) {
       setError("Belum ada pemenang. Mulai voting ulang dulu");
       return;
     }
-    if (!menuText.trim() && !imageFile) {
-      setError("Isi teks menu atau unggah foto menu");
+    if (!menuText.trim() && menuFiles.length === 0) {
+      setError("Isi teks menu atau unggah file menu (gambar/PDF)");
       return;
     }
     if (new Date(fromJakartaInput(orderDeadline)) <= new Date()) {
@@ -46,7 +36,7 @@ export function MenuUploadPanel({ vote }: { vote: VoteSummary }) {
       {
         menuText,
         orderDeadline: fromJakartaInput(orderDeadline),
-        menuImage: imageFile,
+        menuFiles,
       },
       { onError: (err) => setError(errorMessage(err)) },
     );
@@ -77,7 +67,7 @@ export function MenuUploadPanel({ vote }: { vote: VoteSummary }) {
           </div>
         )}
 
-        <Field label="Teks menu" hint="Opsional jika unggah foto">
+        <Field label="Teks menu" hint="Opsional jika unggah file menu">
           <Textarea
             rows={7}
             placeholder={"Makanan:\n- Nasi Goreng 25.000\n\nMinuman:\n- Es Teh 5.000"}
@@ -86,38 +76,13 @@ export function MenuUploadPanel({ vote }: { vote: VoteSummary }) {
           />
         </Field>
 
-        <Field label="Foto menu" hint="JPG/PNG, maks 5 MB">
-          {imagePreview ? (
-            <div className="relative overflow-hidden rounded-md border border-border">
-              <img
-                src={imagePreview}
-                alt="Pratinjau menu"
-                className="max-h-64 w-full bg-muted/40 object-contain"
-              />
-              <Button
-                type="button"
-                variant="secondary"
-                size="icon"
-                className="absolute right-2 top-2 h-7 w-7"
-                onClick={() => setImageFile(null)}
-                aria-label="Hapus gambar"
-              >
-                <X className="h-3.5 w-3.5" />
-              </Button>
-            </div>
-          ) : (
-            <label className="flex cursor-pointer flex-col items-center justify-center gap-1 rounded-md border border-dashed border-border bg-muted/30 px-4 py-6 text-center transition-colors hover:border-primary/40">
-              <ImagePlus className="h-5 w-5 text-muted-foreground" />
-              <span className="text-[13px] font-medium">Pilih foto menu</span>
-              <span className="text-2xs text-muted-foreground">Ukuran gambar otomatis diperkecil</span>
-              <input
-                type="file"
-                accept="image/*"
-                className="hidden"
-                onChange={(event) => setImageFile(event.target.files?.[0] ?? null)}
-              />
-            </label>
-          )}
+        <Field label="File menu (gambar atau PDF)" hint="Bisa lebih dari 1 · maks 5 MB per file">
+          <MenuFilesPicker
+            files={menuFiles}
+            onChange={setMenuFiles}
+            emptyTitle="Pilih gambar atau PDF menu"
+            emptyHint="Bisa unggah lebih dari 1 file (JPG, PNG, WebP, atau PDF)"
+          />
         </Field>
 
         <Field label="Batas waktu order">

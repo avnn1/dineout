@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import {
-  ArrowLeft,
   ArrowRight,
   CalendarClock,
   Clock,
@@ -14,10 +13,12 @@ import {
 import { ITEM_TYPE_LABEL } from "@dineout/shared";
 import { useMyOrder, useVote } from "../queries";
 import { Badge, StatusBadge } from "../../../components/ui/badge";
+import { BackButton } from "../../../components/ui/back-button";
 import { Button } from "../../../components/ui/button";
 import { Card, CardBody, CardHeader, CardTitle } from "../../../components/ui/card";
 import { LoadingBlock } from "../../../components/ui/feedback";
 import { FormError } from "../../../components/ui/form";
+import { MenuFilesViewer } from "../../../components/ui/menu-files";
 import { formatDate, hostOf } from "../../../lib/utils";
 import { Countdown } from "../components/Countdown";
 import { ExtendOrderDialog } from "../components/ExtendOrderDialog";
@@ -53,12 +54,7 @@ export function VoteDetailPage() {
 
   return (
     <div className="space-y-5">
-      <Link
-        to={`/groups/${vote.groupId}`}
-        className="t-link inline-flex items-center gap-1.5 text-[13px] font-medium text-muted-foreground hover:text-foreground"
-      >
-        <ArrowLeft className="h-3.5 w-3.5" /> Kembali ke grup
-      </Link>
+      <BackButton fallback={`/groups/${vote.groupId}`} />
 
       <div className="t-enter flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
@@ -257,7 +253,9 @@ export function VoteDetailPage() {
             </a>
           </CardHeader>
           <CardBody className="space-y-3">
-            {vote.menuImageUrl ? (
+            {vote.menuFiles.length > 0 ? (
+              <MenuFilesViewer files={vote.menuFiles} storeName={vote.storeName} />
+            ) : vote.menuImageUrl ? (
               <a
                 href={vote.menuImageUrl}
                 target="_blank"

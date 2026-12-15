@@ -25,6 +25,7 @@ export interface BillUserRow {
   drinkSubsidy: number;
   foodPayable: number;
   drinkPayable: number;
+  taxAmount: number;
   payable: number;
 }
 
@@ -104,6 +105,7 @@ export function computeBill(
   orders: BillOrderInput[],
   prices: PriceEntry[],
   subsidies: SubsidyEntry[],
+  taxPercent = 0,
 ): BillComputation {
   const index = buildIndex(prices);
   const subsidyMap = new Map(subsidies.map((s) => [s.userId, s]));
@@ -130,7 +132,7 @@ export function computeBill(
     }
 
     const subsidy = subsidyMap.get(order.userId)?.subsidy ?? 0;
-    const line = calculateBillLine(foodTotal, drinkTotal, subsidy);
+    const line = calculateBillLine(foodTotal, drinkTotal, subsidy, taxPercent);
 
     if (subsidy > drinkTotal) {
       warnings.push({

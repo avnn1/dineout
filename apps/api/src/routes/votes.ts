@@ -1,5 +1,6 @@
 import { Router } from "express";
 import {
+  LIMITS,
   castBallotSchema,
   createVoteSchema,
   extendOrderDeadlineSchema,
@@ -14,7 +15,13 @@ import {
 import { prisma } from "../db/prisma.js";
 import { randomId } from "../lib/crypto.js";
 import { badRequest, forbidden, notFound } from "../lib/errors.js";
-import { deleteMenuImage, saveMenuImage, uploadMenuImage } from "../lib/upload.js";
+import {
+  collectUploadedFiles,
+  deleteMenuFiles,
+  saveMenuFile,
+  uploadMenuFiles,
+  type StoredMenuFile,
+} from "../lib/upload.js";
 import {
   requireActiveMember,
   requireAuth,
@@ -32,14 +39,23 @@ function parseDeadline(value: string, label: string): Date {
   return date;
 }
 
+const voteDetailInclude = {
+  options: true,
+  menuFiles: { orderBy: { sortOrder: "asc" as const } },
+  ballots: voteBallotsInclude,
+} as const;
+
 async function loadVoteDetail(voteId: string) {
   return prisma.vote.findUniqueOrThrow({
     where: { id: voteId },
-    include: {
-      options: true,
-      ballots: voteBallotsInclude,
-    },
+    include: voteDetailInclude,
   });
+}
+
+async function hasVoteMenu(vote: { id: string; menuText: string | null; menuImagePath: string | null }) {
+  if (vote.menuText || vote.menuImagePath) return true;
+  const count = await prisma.voteMenuFile.count({ where: { voteId: vote.id } });
+  return count > 0;
 }
 
 router.get("/groups/:groupId/votes", requireGroupMember(), async (req, res, next) => {
@@ -51,8 +67,7 @@ router.get("/groups/:groupId/votes", requireGroupMember(), async (req, res, next
       include: {
         _count: { select: { orders: true } },
         orders: { where: { userId }, select: { id: true } },
-        options: true,
-        ballots: voteBallotsInclude,
+        ...voteDetailInclude,
       },
     });
 
@@ -265,7 +280,7 @@ router.post("/votes/:id/runoff", async (req, res, next) => {
     if (now < vote.voteDeadline) {
       throw badRequest("The voting deadline hasn’t passed yet, so a new round can’t start");
     }
-    if (vote.menuText || vote.menuImagePath) {
+    if (await hasVoteMenu(vote)) {
       throw badRequest("The menu is already uploaded, so the vote can’t be re-run");
     }
 
@@ -308,10 +323,7 @@ router.post("/votes/:id/runoff", async (req, res, next) => {
       return tx.vote.update({
         where: { id: vote.id },
         data: { round, voteDeadline, winnerOptionId: null, updatedBy: user.id },
-        include: {
-          options: true,
-          ballots: voteBallotsInclude,
-        },
+        include: voteDetailInclude,
       });
     });
 
@@ -321,86 +333,112 @@ router.post("/votes/:id/runoff", async (req, res, next) => {
   }
 });
 
-router.put("/votes/:id/menu", uploadMenuImage.single("menuImage"), async (req, res, next) => {
-  let savedImage: string | null = null;
-  let oldImage: string | null = null;
-  try {
-    const user = req.currentUser!;
-    const { vote, role, isDisabled } = await getVoteAccess(user.id, req.params.id);
-    if (isDisabled) throw forbidden("Akun kamu sedang dinonaktifkan sementara untuk dineout ini");
-    if (role !== "admin" && role !== "mod") {
-      throw forbidden("Your role can’t do this");
-    }
-    const now = new Date();
-    if (now < vote.voteDeadline) {
-      throw badRequest("The menu is uploaded after the voting deadline once a winning place is decided");
-    }
-    const menuUploaded = Boolean(vote.menuText || vote.menuImagePath);
-    if (menuUploaded && vote.orderDeadline && now >= vote.orderDeadline) {
-      throw badRequest("This vote is already closed");
-    }
+router.put(
+  "/votes/:id/menu",
+  uploadMenuFiles.fields([
+    { name: "menuFiles", maxCount: LIMITS.maxMenuFiles },
+    { name: "menuImage", maxCount: 1 },
+  ]),
+  async (req, res, next) => {
+    const savedFiles: StoredMenuFile[] = [];
+    try {
+      const user = req.currentUser!;
+      const { vote, role, isDisabled } = await getVoteAccess(user.id, req.params.id);
+      if (isDisabled) throw forbidden("Akun kamu sedang dinonaktifkan sementara untuk dineout ini");
+      if (role !== "admin" && role !== "mod") {
+        throw forbidden("Your role can’t do this");
+      }
+      const now = new Date();
+      if (now < vote.voteDeadline) {
+        throw badRequest("The menu is uploaded after the voting deadline once a winning place is decided");
+      }
+      const menuUploaded = await hasVoteMenu(vote);
+      if (menuUploaded && vote.orderDeadline && now >= vote.orderDeadline) {
+        throw badRequest("This vote is already closed");
+      }
 
-    const input = uploadVoteMenuSchema.parse(req.body);
-    const orderDeadline = parseDeadline(input.orderDeadline, "order deadline");
-    if (orderDeadline <= now) {
-      throw badRequest("The order deadline must be in the future");
-    }
+      const input = uploadVoteMenuSchema.parse(req.body);
+      const orderDeadline = parseDeadline(input.orderDeadline, "order deadline");
+      if (orderDeadline <= now) {
+        throw badRequest("The order deadline must be in the future");
+      }
 
-    const detail = await loadVoteDetail(vote.id);
-    const optionIds = detail.options
-      .filter((option) => option.eliminatedRound === null)
-      .map((option) => option.id);
-    const winnerOptionId = resolveVoteWinner(
-      now,
-      detail.voteDeadline,
-      optionIds,
-      detail.ballots.map((ballot) => ballot.optionId),
-      detail.winnerOptionId,
-    );
-    if (!winnerOptionId) {
-      throw badRequest(
-        optionIds.length === 0
-          ? "This vote has no places yet"
-          : "The vote has no winner yet. Start a runoff if the top places are tied",
+      const detail = await loadVoteDetail(vote.id);
+      const optionIds = detail.options
+        .filter((option) => option.eliminatedRound === null)
+        .map((option) => option.id);
+      const winnerOptionId = resolveVoteWinner(
+        now,
+        detail.voteDeadline,
+        optionIds,
+        detail.ballots.map((ballot) => ballot.optionId),
+        detail.winnerOptionId,
       );
-    }
-    const winner = detail.options.find((option) => option.id === winnerOptionId);
-    if (!winner) throw badRequest("The winning place isn’t in this vote");
+      if (!winnerOptionId) {
+        throw badRequest(
+          optionIds.length === 0
+            ? "This vote has no places yet"
+            : "The vote has no winner yet. Start a runoff if the top places are tied",
+        );
+      }
+      const winner = detail.options.find((option) => option.id === winnerOptionId);
+      if (!winner) throw badRequest("The winning place isn’t in this vote");
 
-    const menuText = input.menuText?.trim() || null;
-    if (req.file) {
-      savedImage = await saveMenuImage(req.file.buffer);
-      oldImage = detail.menuImagePath;
-    }
-    const menuImagePath = savedImage ?? detail.menuImagePath;
-    if (!menuText && !menuImagePath) {
-      throw badRequest("Enter the menu text or upload a menu screenshot");
-    }
+      const menuText = input.menuText?.trim() || null;
+      const incomingFiles = collectUploadedFiles(req);
+      for (const file of incomingFiles) {
+        savedFiles.push(await saveMenuFile("menus", file));
+      }
 
-    const updated = await prisma.vote.update({
-      where: { id: vote.id },
-      data: {
-        storeName: winner.name,
-        mapsUrl: winner.mapsUrl,
-        winnerOptionId: winner.id,
-        menuText,
-        menuImagePath,
-        orderDeadline,
-        updatedBy: user.id,
-      },
-      include: {
-        options: true,
-        ballots: voteBallotsInclude,
-      },
-    });
+      const replaceExistingFiles = savedFiles.length > 0;
+      const oldFilePaths = replaceExistingFiles
+        ? [detail.menuImagePath, ...detail.menuFiles.map((f) => f.filePath)]
+        : [];
+      const menuImagePath = replaceExistingFiles
+        ? savedFiles.find((f) => f.fileType === "image")?.path ?? null
+        : detail.menuImagePath;
 
-    if (oldImage && oldImage !== menuImagePath) await deleteMenuImage(oldImage);
-    res.json({ vote: serializeVote(updated, { userId: user.id }) });
-  } catch (err) {
-    if (savedImage) await deleteMenuImage(savedImage);
-    next(err);
-  }
-});
+      if (!menuText && !menuImagePath && savedFiles.length === 0 && detail.menuFiles.length === 0) {
+        throw badRequest("Isi teks menu atau unggah minimal satu file menu (gambar/PDF)");
+      }
+
+      const updated = await prisma.$transaction(async (tx) => {
+        if (replaceExistingFiles) {
+          await tx.voteMenuFile.deleteMany({ where: { voteId: vote.id } });
+          await tx.voteMenuFile.createMany({
+            data: savedFiles.map((file, index) => ({
+              id: randomId(),
+              voteId: vote.id,
+              filePath: file.path,
+              fileType: file.fileType,
+              fileName: file.fileName,
+              sortOrder: index,
+            })),
+          });
+        }
+        return tx.vote.update({
+          where: { id: vote.id },
+          data: {
+            storeName: winner.name,
+            mapsUrl: winner.mapsUrl,
+            winnerOptionId: winner.id,
+            menuText,
+            menuImagePath,
+            orderDeadline,
+            updatedBy: user.id,
+          },
+          include: voteDetailInclude,
+        });
+      });
+
+      if (oldFilePaths.length > 0) await deleteMenuFiles(oldFilePaths);
+      res.json({ vote: serializeVote(updated, { userId: user.id }) });
+    } catch (err) {
+      if (savedFiles.length > 0) await deleteMenuFiles(savedFiles.map((f) => f.path));
+      next(err);
+    }
+  },
+);
 
 router.patch("/votes/:id/order-deadline", async (req, res, next) => {
   try {
@@ -411,7 +449,7 @@ router.patch("/votes/:id/order-deadline", async (req, res, next) => {
       throw forbidden("Only admins can extend the order deadline");
     }
 
-    const menuUploaded = Boolean(vote.menuText || vote.menuImagePath);
+    const menuUploaded = await hasVoteMenu(vote);
     if (!menuUploaded || !vote.orderDeadline) {
       throw badRequest("Upload the menu before extending the order deadline");
     }
@@ -429,10 +467,7 @@ router.patch("/votes/:id/order-deadline", async (req, res, next) => {
     const updated = await prisma.vote.update({
       where: { id: vote.id },
       data: { orderDeadline, updatedBy: user.id },
-      include: {
-        options: true,
-        ballots: voteBallotsInclude,
-      },
+      include: voteDetailInclude,
     });
 
     res.json({ vote: serializeVote(updated, { userId: user.id }) });
@@ -485,7 +520,7 @@ router.put("/votes/:id/orders/me", async (req, res, next) => {
       new Date(),
       vote.voteDeadline,
       vote.orderDeadline,
-      Boolean(vote.menuText || vote.menuImagePath),
+      await hasVoteMenu(vote),
     );
     if (status === "open") {
       throw badRequest("The order form opens after the voting deadline passes");

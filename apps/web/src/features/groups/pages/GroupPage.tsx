@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import { ArrowLeft, MapPinPlus, Plus, UserPlus, UsersRound } from "lucide-react";
+import { MapPinPlus, Plus, UserPlus, UsersRound } from "lucide-react";
 import { useGroup } from "../queries";
 import { useGroupVotes } from "../../votes/queries";
 import { usePlaceRequests } from "../../place-requests/queries";
+import { BackButton } from "../../../components/ui/back-button";
 import { Button } from "../../../components/ui/button";
 import { Badge, RoleBadge } from "../../../components/ui/badge";
 import { Tabs } from "../../../components/ui/tabs";
@@ -39,12 +40,7 @@ export function GroupPage() {
 
   return (
     <div className="space-y-5">
-      <Link
-        to="/"
-        className="t-link inline-flex items-center gap-1.5 text-[13px] font-medium text-muted-foreground hover:text-foreground"
-      >
-        <ArrowLeft className="h-3.5 w-3.5" /> Semua grup
-      </Link>
+      <BackButton fallback="/" />
 
       <div className="t-enter flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">

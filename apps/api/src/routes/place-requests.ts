@@ -1,17 +1,21 @@
 import { Router } from "express";
 import {
+  LIMITS,
   createPlaceRequestSchema,
   reviewPlaceRequestSchema,
   uuidSchema,
+  type MenuFileItem,
   type PlaceRequestItem,
 } from "@dineout/shared";
 import { prisma } from "../db/prisma.js";
 import { randomId } from "../lib/crypto.js";
 import { badRequest, forbidden, notFound } from "../lib/errors.js";
 import {
-  deleteMenuImage,
-  saveRequestMenuFile,
+  collectUploadedFiles,
+  deleteMenuFiles,
+  saveMenuFile,
   uploadRequestMenuFile,
+  type StoredMenuFile,
 } from "../lib/upload.js";
 import { requireActiveMember, requireAuth, requireGroupMember } from "../middleware/auth.js";
 import { getGroupMembership, voteImageUrl } from "../services/access.js";
@@ -28,6 +32,7 @@ const requestInclude = {
     },
   },
   reviewedBy: { select: { id: true, displayName: true } },
+  menuFiles: { orderBy: { sortOrder: "asc" as const } },
 } as const;
 
 function serializeRequest(
@@ -40,6 +45,13 @@ function serializeRequest(
     menuFilePath: string | null;
     menuFileType: string | null;
     menuFileName: string | null;
+    menuFiles?: Array<{
+      id: string;
+      filePath: string;
+      fileType: string;
+      fileName: string;
+      sortOrder: number;
+    }>;
     status: "pending" | "approved" | "rejected";
     reviewedAt: Date | null;
     createdAt: Date;
@@ -51,16 +63,41 @@ function serializeRequest(
     reviewedBy: { id: string; displayName: string } | null;
   },
 ): PlaceRequestItem {
+  const storedFiles: MenuFileItem[] = [...(row.menuFiles ?? [])]
+    .sort((a, b) => a.sortOrder - b.sortOrder)
+    .map((f) => ({
+      id: f.id,
+      url: voteImageUrl(f.filePath)!,
+      fileType: f.fileType === "pdf" ? "pdf" : "image",
+      fileName: f.fileName,
+    }));
+  const menuFiles: MenuFileItem[] =
+    storedFiles.length > 0
+      ? storedFiles
+      : row.menuFilePath
+        ? [
+            {
+              id: "legacy",
+              url: voteImageUrl(row.menuFilePath)!,
+              fileType: row.menuFileType === "pdf" ? "pdf" : "image",
+              fileName: row.menuFileName ?? "Menu",
+            },
+          ]
+        : [];
+  const firstFile = menuFiles[0];
+
   return {
     id: row.id,
     groupId: row.groupId,
     name: row.name,
     mapsUrl: row.mapsUrl,
     contact: row.contact,
-    menuFileUrl: voteImageUrl(row.menuFilePath),
+    menuFileUrl: firstFile?.url ?? voteImageUrl(row.menuFilePath),
     menuFileType:
-      row.menuFileType === "pdf" ? "pdf" : row.menuFileType === "image" ? "image" : null,
-    menuFileName: row.menuFileName,
+      firstFile?.fileType ??
+      (row.menuFileType === "pdf" ? "pdf" : row.menuFileType === "image" ? "image" : null),
+    menuFileName: firstFile?.fileName ?? row.menuFileName,
+    menuFiles,
     status: row.status,
     requestedBy: {
       userId: row.requestedBy.id,
@@ -97,20 +134,19 @@ router.post(
   "/groups/:groupId/place-requests",
   requireGroupMember(),
   requireActiveMember,
-  uploadRequestMenuFile.single("menuFile"),
+  uploadRequestMenuFile.fields([
+    { name: "menuFiles", maxCount: LIMITS.maxMenuFiles },
+    { name: "menuFile", maxCount: 1 },
+  ]),
   async (req, res, next) => {
-    let savedPath: string | null = null;
+    const savedFiles: StoredMenuFile[] = [];
     try {
       const input = createPlaceRequestSchema.parse(req.body);
-      let fileType: "image" | "pdf" | null = null;
-      let fileName: string | null = null;
-
-      if (req.file) {
-        const stored = await saveRequestMenuFile(req.file);
-        savedPath = stored.path;
-        fileType = stored.fileType;
-        fileName = stored.fileName;
+      const incomingFiles = collectUploadedFiles(req);
+      for (const file of incomingFiles) {
+        savedFiles.push(await saveMenuFile("requests", file));
       }
+      const firstFile = savedFiles[0];
 
       const created = await prisma.placeRequest.create({
         data: {
@@ -120,17 +156,30 @@ router.post(
           name: input.name,
           mapsUrl: input.mapsUrl,
           contact: input.contact ?? null,
-          menuFilePath: savedPath,
-          menuFileType: fileType,
-          menuFileName: fileName,
+          menuFilePath: firstFile?.path ?? null,
+          menuFileType: firstFile?.fileType ?? null,
+          menuFileName: firstFile?.fileName ?? null,
           status: "pending",
+          ...(savedFiles.length > 0
+            ? {
+                menuFiles: {
+                  create: savedFiles.map((file, index) => ({
+                    id: randomId(),
+                    filePath: file.path,
+                    fileType: file.fileType,
+                    fileName: file.fileName,
+                    sortOrder: index,
+                  })),
+                },
+              }
+            : {}),
         },
         include: requestInclude,
       });
 
       res.status(201).json({ request: serializeRequest(created) });
     } catch (err) {
-      if (savedPath) await deleteMenuImage(savedPath);
+      if (savedFiles.length > 0) await deleteMenuFiles(savedFiles.map((f) => f.path));
       next(err);
     }
   },
@@ -167,7 +216,10 @@ router.patch("/place-requests/:id/review", async (req, res, next) => {
 router.delete("/place-requests/:id", async (req, res, next) => {
   try {
     const id = uuidSchema.parse(req.params.id);
-    const existing = await prisma.placeRequest.findUnique({ where: { id } });
+    const existing = await prisma.placeRequest.findUnique({
+      where: { id },
+      include: { menuFiles: true },
+    });
     if (!existing) throw notFound("Request tempat tidak ditemukan");
 
     const membership = await getGroupMembership(req.currentUser!.id, existing.groupId);
@@ -183,9 +235,7 @@ router.delete("/place-requests/:id", async (req, res, next) => {
     }
 
     await prisma.placeRequest.delete({ where: { id } });
-    if (existing.menuFilePath) {
-      await deleteMenuImage(existing.menuFilePath);
-    }
+    await deleteMenuFiles([existing.menuFilePath, ...existing.menuFiles.map((f) => f.filePath)]);
     res.status(204).end();
   } catch (err) {
     next(err);

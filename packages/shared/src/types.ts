@@ -47,6 +47,13 @@ export interface VoteOptionSummary {
   voters: VoteVoterSummary[];
 }
 
+export interface MenuFileItem {
+  id: string;
+  url: string;
+  fileType: "image" | "pdf";
+  fileName: string;
+}
+
 export interface PlaceRequestItem {
   id: string;
   groupId: string;
@@ -56,6 +63,7 @@ export interface PlaceRequestItem {
   menuFileUrl: string | null;
   menuFileType: "image" | "pdf" | null;
   menuFileName: string | null;
+  menuFiles: MenuFileItem[];
   status: PlaceRequestStatus;
   requestedBy: VoteVoterSummary;
   reviewedBy: { userId: string; displayName: string } | null;
@@ -70,6 +78,7 @@ export interface VoteSummary {
   mapsUrl: string;
   menuText: string | null;
   menuImageUrl: string | null;
+  menuFiles: MenuFileItem[];
   menuUploaded: boolean;
   voteDeadline: string;
   orderDeadline: string | null;
@@ -153,6 +162,7 @@ export interface BillUserTotalRow {
   foodTotal: number;
   drinkTotal: number;
   subsidy: number;
+  taxAmount: number;
   payable: number;
 }
 
@@ -161,6 +171,7 @@ export interface BillResponse {
   voteId: string;
   summaryId: string;
   storeName: string;
+  taxPercent: number;
   createdAt: string;
   createdBy: string;
   prices: BillPriceRow[];
@@ -170,6 +181,7 @@ export interface BillResponse {
     drink: number;
     payable: number;
     subsidy: number;
+    tax: number;
   };
   warnings: Array<{ userId?: string; message: string }>;
 }

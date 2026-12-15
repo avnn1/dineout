@@ -15,29 +15,35 @@ export async function ensureUploadDir() {
   await fs.mkdir(UPLOAD_DIR, { recursive: true });
 }
 
-export const uploadMenuImage = multer({
-  storage: multer.memoryStorage(),
-  limits: { fileSize: LIMITS.menuImageBytes, files: 1 },
-  fileFilter: (_req, file, cb) => {
-    if (!file.mimetype.startsWith("image/")) {
-      cb(new Error("INVALID_FILE"));
-      return;
-    }
-    cb(null, true);
-  },
-});
+function createMenuUpload(maxBytes: number) {
+  return multer({
+    storage: multer.memoryStorage(),
+    limits: { fileSize: maxBytes, files: LIMITS.maxMenuFiles },
+    fileFilter: (_req, file, cb) => {
+      if (file.mimetype === "application/pdf" || file.mimetype.startsWith("image/")) {
+        cb(null, true);
+        return;
+      }
+      cb(new Error("INVALID_REQUEST_FILE"));
+    },
+  });
+}
 
-export const uploadRequestMenuFile = multer({
-  storage: multer.memoryStorage(),
-  limits: { fileSize: LIMITS.requestMenuFileBytes, files: 1 },
-  fileFilter: (_req, file, cb) => {
-    if (file.mimetype === "application/pdf" || file.mimetype.startsWith("image/")) {
-      cb(null, true);
-      return;
-    }
-    cb(new Error("INVALID_REQUEST_FILE"));
-  },
-});
+export const uploadMenuFiles = createMenuUpload(LIMITS.menuImageBytes);
+export const uploadRequestMenuFile = createMenuUpload(LIMITS.requestMenuFileBytes);
+
+/** Extracts uploaded files from either single-file (`req.file`) or multi-field (`req.files`) multer shapes. */
+export function collectUploadedFiles(req: {
+  file?: Express.Multer.File;
+  files?: Express.Multer.File[] | Record<string, Express.Multer.File[]>;
+}): Express.Multer.File[] {
+  if (req.file) return [req.file];
+  if (Array.isArray(req.files)) return req.files;
+  if (req.files && typeof req.files === "object") {
+    return Object.values(req.files).flat();
+  }
+  return [];
+}
 
 async function persistUpload(
   blobPrefix: string,
@@ -73,27 +79,41 @@ async function optimizeMenuImage(buffer: Buffer): Promise<Buffer> {
   }
 }
 
-export async function saveMenuImage(buffer: Buffer): Promise<string> {
-  const output = await optimizeMenuImage(buffer);
-  return persistUpload("menus", `${randomId()}.webp`, output, "image/webp");
-}
-
-export async function saveRequestMenuFile(file: Express.Multer.File): Promise<{
+export interface StoredMenuFile {
   path: string;
   fileType: "image" | "pdf";
   fileName: string;
-}> {
+}
+
+/** Optimizes an image or validates a PDF and writes it to Blob storage or local disk. */
+export async function saveMenuFile(
+  blobPrefix: "menus" | "requests",
+  file: Express.Multer.File,
+): Promise<StoredMenuFile> {
   const fileName = file.originalname.slice(0, 200);
   if (file.mimetype === "application/pdf") {
     if (file.buffer.subarray(0, 5).toString("ascii") !== "%PDF-") {
       throw badRequest("File PDF tidak valid");
     }
-    const storedPath = await persistUpload("requests", `${randomId()}.pdf`, file.buffer, "application/pdf");
+    const storedPath = await persistUpload(blobPrefix, `${randomId()}.pdf`, file.buffer, "application/pdf");
     return { path: storedPath, fileType: "pdf", fileName };
   }
   const output = await optimizeMenuImage(file.buffer);
-  const storedPath = await persistUpload("requests", `${randomId()}.webp`, output, "image/webp");
+  const storedPath = await persistUpload(blobPrefix, `${randomId()}.webp`, output, "image/webp");
   return { path: storedPath, fileType: "image", fileName };
+}
+
+export async function saveMenuImage(buffer: Buffer): Promise<string> {
+  const output = await optimizeMenuImage(buffer);
+  return persistUpload("menus", `${randomId()}.webp`, output, "image/webp");
+}
+
+export async function saveRequestMenuFile(file: Express.Multer.File): Promise<StoredMenuFile> {
+  return saveMenuFile("requests", file);
+}
+
+export async function deleteMenuFiles(paths: Array<string | null | undefined>) {
+  await Promise.all(paths.map((p) => deleteMenuImage(p)));
 }
 
 export async function deleteMenuImage(filename: string | null | undefined) {

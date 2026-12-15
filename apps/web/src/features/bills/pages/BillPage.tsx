@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, Check, Copy, Download, Receipt, UsersRound } from "lucide-react";
+import { Check, Copy, Download, Receipt, UsersRound } from "lucide-react";
 import { toPng } from "html-to-image";
 import {
   DEFAULT_DRINK_SUBSIDY,
@@ -12,6 +12,7 @@ import {
 import { useSummary } from "../../summaries/queries";
 import { useVoteOrders } from "../../votes/queries";
 import { useBill, useCreateBill } from "../queries";
+import { BackButton } from "../../../components/ui/back-button";
 import { Button } from "../../../components/ui/button";
 import { Badge } from "../../../components/ui/badge";
 import { Card, CardBody, CardHeader, CardTitle } from "../../../components/ui/card";
@@ -45,6 +46,7 @@ function BillBuilder({ summaryId }: { summaryId: string }) {
 
   const [prices, setPrices] = useState<PriceRow[]>([]);
   const [subsidies, setSubsidies] = useState<Record<string, string>>({});
+  const [taxPercent, setTaxPercent] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [initialized, setInitialized] = useState(false);
 
@@ -116,6 +118,11 @@ function BillBuilder({ summaryId }: { summaryId: string }) {
       setError("Harga tidak valid");
       return;
     }
+    const parsedTax = taxPercent.trim() === "" ? 0 : Number(taxPercent);
+    if (!Number.isFinite(parsedTax) || parsedTax < 0 || parsedTax > 100) {
+      setError("Persentase pajak harus antara 0% sampai 100%");
+      return;
+    }
     const payload = {
       prices: prices.map((row) => ({
         itemType: row.itemType,
@@ -126,12 +133,13 @@ function BillBuilder({ summaryId }: { summaryId: string }) {
         userId: order.userId,
         subsidy: Math.max(0, Math.trunc(Number(subsidies[order.userId] ?? 0) || 0)),
       })),
+      taxPercent: parsedTax,
     };
 
     createBill.mutate(payload, {
       onSuccess: (data) => {
         toast("Tagihan dibuat", { variant: "success" });
-        navigate(`/bills/${data.bill.id}`);
+        navigate(`/bills/${data.bill.id}`, { replace: true });
       },
       onError: (err) => setError(errorMessage(err)),
     });
@@ -142,12 +150,7 @@ function BillBuilder({ summaryId }: { summaryId: string }) {
 
   return (
     <div className="space-y-5">
-      <Link
-        to={`/votes/${summary.voteId}/summary`}
-        className="inline-flex items-center gap-1.5 text-[13px] text-muted-foreground hover:text-foreground"
-      >
-        <ArrowLeft className="h-3.5 w-3.5" /> Kembali ke rekap
-      </Link>
+      <BackButton fallback={`/votes/${summary.voteId}/summary`} />
 
       <div>
         <h1 className="flex items-center gap-2 text-xl font-semibold tracking-tight">
@@ -253,6 +256,35 @@ function BillBuilder({ summaryId }: { summaryId: string }) {
         </CardBody>
       </Card>
 
+      <Card>
+        <CardHeader>
+          <CardTitle>Pajak restoran</CardTitle>
+          <p className="mt-0.5 text-[13px] text-muted-foreground">
+            Opsional. Dihitung dalam persen dari subtotal pesanan per orang (mis. 10 atau 11).
+          </p>
+        </CardHeader>
+        <CardBody>
+          <Field label="Pajak (%)">
+            <div className="relative w-36">
+              <Input
+                type="number"
+                min={0}
+                max={100}
+                step="any"
+                inputMode="decimal"
+                className="nums h-9 pr-8 text-right"
+                placeholder="0"
+                value={taxPercent}
+                onChange={(event) => setTaxPercent(event.target.value)}
+              />
+              <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-2xs text-muted-foreground">
+                %
+              </span>
+            </div>
+          </Field>
+        </CardBody>
+      </Card>
+
       <FormError>{error}</FormError>
 
       <div className="flex justify-end gap-2">
@@ -309,12 +341,7 @@ function BillDetail({ billId }: { billId: string }) {
 
   return (
     <div className="space-y-5">
-      <Link
-        to={`/votes/${bill.voteId}/summary`}
-        className="inline-flex items-center gap-1.5 text-[13px] text-muted-foreground hover:text-foreground"
-      >
-        <ArrowLeft className="h-3.5 w-3.5" /> Kembali ke rekap
-      </Link>
+      <BackButton fallback={`/votes/${bill.voteId}/summary`} />
 
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
@@ -357,6 +384,11 @@ function BillDetail({ billId }: { billId: string }) {
             <div className="text-right">
               <p className="text-2xs text-muted-foreground">Total tagihan</p>
               <p className="nums text-lg font-semibold">{formatRupiah(bill.totals.payable)}</p>
+              {bill.taxPercent > 0 ? (
+                <p className="nums text-2xs text-muted-foreground">
+                  Termasuk pajak {bill.taxPercent}% ({formatRupiah(bill.totals.tax)})
+                </p>
+              ) : null}
             </div>
           </div>
 
@@ -391,6 +423,14 @@ function BillDetail({ billId }: { billId: string }) {
                     <span className="nums text-success">−{formatRupiah(user.subsidy)}</span>
                   </div>
                 ) : null}
+                {bill.taxPercent > 0 ? (
+                  <div className="mt-1.5 flex items-center justify-between rounded border border-border bg-muted/20 px-2 py-1 text-2xs">
+                    <span className="uppercase tracking-wide text-muted-foreground">
+                      Pajak ({bill.taxPercent}%)
+                    </span>
+                    <span className="nums text-foreground">+{formatRupiah(user.taxAmount)}</span>
+                  </div>
+                ) : null}
               </div>
             ))}
             <div className="flex items-center justify-between bg-muted/40 px-4 py-2.5 text-[13px]">
@@ -407,6 +447,9 @@ function BillDetail({ billId }: { billId: string }) {
                   <th className="px-3 py-2 text-right font-medium">Makan</th>
                   <th className="px-3 py-2 text-right font-medium">Minum</th>
                   <th className="px-3 py-2 text-right font-medium">Subsidi minum</th>
+                  {bill.taxPercent > 0 ? (
+                    <th className="px-3 py-2 text-right font-medium">Pajak ({bill.taxPercent}%)</th>
+                  ) : null}
                   <th className="px-4 py-2 text-right font-medium">Total</th>
                 </tr>
               </thead>
@@ -429,6 +472,11 @@ function BillDetail({ billId }: { billId: string }) {
                     >
                       {user.subsidy > 0 ? `−${formatRupiah(user.subsidy)}` : "—"}
                     </td>
+                    {bill.taxPercent > 0 ? (
+                      <td className="nums px-3 py-2.5 text-right text-muted-foreground">
+                        +{formatRupiah(user.taxAmount)}
+                      </td>
+                    ) : null}
                     <td className="nums px-4 py-2.5 text-right font-semibold">
                       {formatRupiah(user.payable)}
                     </td>
@@ -443,6 +491,11 @@ function BillDetail({ billId }: { billId: string }) {
                   <td className="nums px-3 py-2.5 text-right text-success">
                     −{formatRupiah(bill.totals.subsidy)}
                   </td>
+                  {bill.taxPercent > 0 ? (
+                    <td className="nums px-3 py-2.5 text-right text-muted-foreground">
+                      +{formatRupiah(bill.totals.tax)}
+                    </td>
+                  ) : null}
                   <td className="nums px-4 py-2.5 text-right font-semibold">
                     {formatRupiah(bill.totals.payable)}
                   </td>
@@ -489,6 +542,7 @@ function billToText(bill: BillResponse): string {
     lines.push(`  Makan   : ${formatRupiah(user.foodTotal)}`);
     lines.push(`  Minum   : ${formatRupiah(user.drinkTotal)}`);
     if (user.subsidy > 0) lines.push(`  Subsidi minum : -${formatRupiah(user.subsidy)}`);
+    if (bill.taxPercent > 0) lines.push(`  Pajak (${bill.taxPercent}%) : +${formatRupiah(user.taxAmount)}`);
     lines.push(`  TOTAL   : ${formatRupiah(user.payable)}`);
     lines.push("");
   }

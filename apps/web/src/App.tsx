@@ -2,6 +2,7 @@ import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { useAuth } from "./features/auth/use-auth";
 import { AppLayout } from "./components/layout/AppLayout";
 import { BrandMark } from "./components/layout/BrandMark";
+import { BackButton } from "./components/ui/back-button";
 import { LoginPage } from "./features/auth/pages/LoginPage";
 import { GroupsPage } from "./features/groups/pages/GroupsPage";
 import { GroupPage } from "./features/groups/pages/GroupPage";
@@ -38,6 +39,9 @@ function NotFound() {
       <p className="mt-1 text-[13px] text-muted-foreground">
         Link yang dibuka tidak tersedia.
       </p>
+      <div className="mt-4">
+        <BackButton fallback="/" />
+      </div>
     </div>
   );
 }

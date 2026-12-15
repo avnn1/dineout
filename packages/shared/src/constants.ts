@@ -15,9 +15,11 @@ export const LIMITS = {
   bulkMembers: 50,
   menuImageBytes: 5 * 1024 * 1024,
   requestMenuFileBytes: 4 * 1024 * 1024,
+  maxMenuFiles: 10,
   placeContact: 120,
   price: 100_000_000,
   subsidy: 100_000_000,
+  taxPercent: 100,
 } as const;
 
 export const VOTE_STATUSES = ["open", "pending", "ordering", "closed"] as const;
@@ -100,22 +102,26 @@ export interface BillLine {
   drinkSubsidy: number;
   foodPayable: number;
   drinkPayable: number;
+  taxAmount: number;
   payable: number;
 }
 
 export const DEFAULT_DRINK_SUBSIDY = 10_000;
 
-/** Calculates per-member payable after deducting a drink-only subsidy (unused excess is forfeited). */
+/** Calculates per-member payable after deducting a drink-only subsidy (unused excess is forfeited) and optional tax percent. */
 export function calculateBillLine(
   foodTotal: number,
   drinkTotal: number,
   drinkSubsidy = 0,
+  taxPercent = 0,
 ): BillLine {
   const clamp = (n: number) => Math.max(0, Math.trunc(n || 0));
   const ft = clamp(foodTotal);
   const dt = clamp(drinkTotal);
   const ds = clamp(drinkSubsidy);
+  const taxPct = Math.min(LIMITS.taxPercent, Math.max(0, Number.isFinite(taxPercent) ? taxPercent : 0));
   const drinkPayable = Math.max(0, dt - ds);
+  const taxAmount = Math.round(((ft + dt) * taxPct) / 100);
   return {
     foodTotal: ft,
     drinkTotal: dt,
@@ -124,7 +130,8 @@ export function calculateBillLine(
     drinkSubsidy: ds,
     foodPayable: ft,
     drinkPayable,
-    payable: ft + drinkPayable,
+    taxAmount,
+    payable: ft + drinkPayable + taxAmount,
   };
 }
 

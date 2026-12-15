@@ -3,6 +3,7 @@ import {
   resolveVoteWinner,
   tallyVotes,
   voteStatusAt,
+  type MenuFileItem,
   type VoteVoterSummary,
 } from "@dineout/shared";
 import { prisma } from "../db/prisma.js";
@@ -68,6 +69,13 @@ export type VoteWithOptions = Vote & {
     eliminatedRound: number | null;
     eliminatedVoteCount: number | null;
   }>;
+  menuFiles?: Array<{
+    id: string;
+    filePath: string;
+    fileType: string;
+    fileName: string;
+    sortOrder: number;
+  }>;
   ballots?: Array<{
     optionId: string;
     userId: string;
@@ -102,7 +110,30 @@ export function serializeVote(
   const ballotOptionIds = ballots.map((ballot) => ballot.optionId);
   const activeOptions = options.filter((option) => option.eliminatedRound === null);
   const activeOptionIds = activeOptions.map((option) => option.id);
-  const menuUploaded = Boolean(vote.menuText || vote.menuImagePath);
+  const storedFiles = [...(vote.menuFiles ?? [])]
+    .sort((a, b) => a.sortOrder - b.sortOrder)
+    .map(
+      (f): MenuFileItem => ({
+        id: f.id,
+        url: voteImageUrl(f.filePath)!,
+        fileType: f.fileType === "pdf" ? "pdf" : "image",
+        fileName: f.fileName,
+      }),
+    );
+  const menuFiles: MenuFileItem[] =
+    storedFiles.length > 0
+      ? storedFiles
+      : vote.menuImagePath
+        ? [
+            {
+              id: "legacy",
+              url: voteImageUrl(vote.menuImagePath)!,
+              fileType: vote.menuImagePath.toLowerCase().endsWith(".pdf") ? "pdf" : "image",
+              fileName: "Menu",
+            },
+          ]
+        : [];
+  const menuUploaded = Boolean(vote.menuText || vote.menuImagePath || menuFiles.length > 0);
   const now = new Date();
   const winnerOptionId = resolveVoteWinner(
     now,
@@ -141,7 +172,8 @@ export function serializeVote(
     storeName: winner?.name ?? vote.storeName,
     mapsUrl: winner?.mapsUrl ?? vote.mapsUrl,
     menuText: vote.menuText,
-    menuImageUrl: voteImageUrl(vote.menuImagePath),
+    menuImageUrl: menuFiles.find((f) => f.fileType === "image")?.url ?? voteImageUrl(vote.menuImagePath),
+    menuFiles,
     menuUploaded,
     voteDeadline: vote.voteDeadline.toISOString(),
     orderDeadline: vote.orderDeadline?.toISOString() ?? null,

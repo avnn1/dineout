@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, CalendarClock, MapPin, Plus, Store, Trash2 } from "lucide-react";
+import { useNavigate, useParams } from "react-router-dom";
+import { CalendarClock, MapPin, Plus, Store, Trash2 } from "lucide-react";
 import { useFieldArray, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -8,6 +8,7 @@ import { LIMITS, mapsUrlSchema } from "@dineout/shared";
 import { useCreateVote, useUpdateVote, useVote } from "../queries";
 import { useGroup } from "../../groups/queries";
 import { usePlaceRequests } from "../../place-requests/queries";
+import { BackButton } from "../../../components/ui/back-button";
 import { Button } from "../../../components/ui/button";
 import { Card, CardBody, CardHeader, CardTitle } from "../../../components/ui/card";
 import { Field, FormError, Input } from "../../../components/ui/form";
@@ -102,18 +103,18 @@ export function VoteFormPage() {
   if (isEdit && voteQuery.isLoading) return <LoadingBlock label="Memuat voting" />;
 
   if (role && !canManage) {
-    return <FormError>Hanya admin dan mod yang bisa buat atau ubah voting.</FormError>;
+    return (
+      <div className="space-y-4">
+        <BackButton fallback={activeGroupId ? `/groups/${activeGroupId}` : "/"} />
+        <FormError>Hanya admin dan mod yang bisa buat atau ubah voting.</FormError>
+      </div>
+    );
   }
 
   if (isEdit && vote && vote.status !== "open") {
     return (
       <div className="space-y-4">
-        <Link
-          to={`/votes/${vote.id}`}
-          className="inline-flex items-center gap-1.5 text-[13px] text-muted-foreground hover:text-foreground"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" /> Kembali
-        </Link>
+        <BackButton fallback={`/votes/${vote.id}`} />
         <FormError>Batas voting sudah lewat, voting tidak bisa diubah lagi.</FormError>
       </div>
     );
@@ -133,7 +134,7 @@ export function VoteFormPage() {
         {
           onSuccess: () => {
             toast("Voting diperbarui", { variant: "success" });
-            navigate(`/votes/${voteId}`);
+            navigate(`/votes/${voteId}`, { replace: true });
           },
           onError: (err) => form.setError("root", { message: errorMessage(err) }),
         },
@@ -142,7 +143,7 @@ export function VoteFormPage() {
       createMutation.mutate(payload, {
         onSuccess: (data) => {
           toast("Voting dibuat", { variant: "success" });
-          navigate(`/votes/${data.vote.id}`);
+          navigate(`/votes/${data.vote.id}`, { replace: true });
         },
         onError: (err) => form.setError("root", { message: errorMessage(err) }),
       });
@@ -172,12 +173,7 @@ export function VoteFormPage() {
   return (
     <form className="space-y-5" onSubmit={form.handleSubmit(onSubmit)}>
       <div>
-        <Link
-          to={voteId ? `/votes/${voteId}` : `/groups/${activeGroupId}`}
-          className="inline-flex items-center gap-1.5 text-[13px] text-muted-foreground hover:text-foreground"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" /> Kembali
-        </Link>
+        <BackButton fallback={voteId ? `/votes/${voteId}` : `/groups/${activeGroupId}`} />
         <h1 className="mt-2 text-xl font-semibold tracking-tight">{title}</h1>
         <p className="mt-1 text-[13px] text-muted-foreground">
           Anggota pilih satu tempat sebelum batas waktu. Suara terbanyak otomatis menang; kalau seri bisa voting ulang.
