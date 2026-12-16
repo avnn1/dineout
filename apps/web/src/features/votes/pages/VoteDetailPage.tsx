@@ -379,8 +379,8 @@ export function VoteDetailPage() {
         </CardBody>
       </Card>
 
-      {canManage && showOrderPhase ? (
-        <OrdersPanel voteId={vote.id} canRecap={isAdmin || canManage} />
+      {showOrderPhase ? (
+        <OrdersPanel voteId={vote.id} canRecap={canManage} />
       ) : null}
 
       {isAdmin && showOrderPhase && vote.orderDeadline ? (

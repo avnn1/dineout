@@ -491,17 +491,17 @@ router.get("/votes/:id/orders/me", async (req, res, next) => {
       vote: serializeVote(detail, { userId }),
       order: order
         ? {
-            id: order.id,
-            submittedAt: order.submittedAt.toISOString(),
-            updatedAt: order.updatedAt.toISOString(),
-            items: order.items.map((i) => ({
-              id: i.id,
-              itemType: i.itemType,
-              name: i.name,
-              qty: i.qty,
-              note: i.note,
-            })),
-          }
+          id: order.id,
+          submittedAt: order.submittedAt.toISOString(),
+          updatedAt: order.updatedAt.toISOString(),
+          items: order.items.map((i) => ({
+            id: i.id,
+            itemType: i.itemType,
+            name: i.name,
+            qty: i.qty,
+            note: i.note,
+          })),
+        }
         : null,
     });
   } catch (err) {
@@ -594,10 +594,7 @@ router.put("/votes/:id/orders/me", async (req, res, next) => {
 router.get("/votes/:id/orders", async (req, res, next) => {
   try {
     const userId = req.currentUser!.id;
-    const { vote, role } = await getVoteAccess(userId, req.params.id);
-    if (role !== "admin" && role !== "mod") {
-      throw forbidden("Only admins and mods can view the order recap");
-    }
+    const { vote } = await getVoteAccess(userId, req.params.id);
 
     const members = await prisma.groupMember.findMany({
       where: { groupId: vote.groupId },
