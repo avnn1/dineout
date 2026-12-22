@@ -95,7 +95,7 @@ export function LoginPage() {
                 className="h-4 w-4 rounded accent-primary"
                 {...form.register("rememberMe")}
               />
-              <span>Remember me (simpan sesi login di perangkat ini)</span>
+              <span>Remember me</span>
             </label>
             <FormError>{error}</FormError>
             <Button type="submit" fullWidth size="lg" loading={busy}>
