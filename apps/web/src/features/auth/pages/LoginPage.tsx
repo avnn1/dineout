@@ -10,6 +10,8 @@ import { BrandMark } from "../../../components/layout/BrandMark";
 import { Button } from "../../../components/ui/button";
 import { Field, FormError, Input, PasswordInput } from "../../../components/ui/form";
 
+const SAVED_IDENTIFIER_KEY = "dineout.savedIdentifier";
+
 export function LoginPage() {
   const { me } = useAuth();
   const navigate = useNavigate();
@@ -18,12 +20,31 @@ export function LoginPage() {
 
   const form = useForm<LoginInput>({
     resolver: zodResolver(loginSchema),
-    defaultValues: { identifier: "", password: "" },
+    defaultValues: {
+      identifier: (() => {
+        try {
+          return localStorage.getItem(SAVED_IDENTIFIER_KEY) ?? "";
+        } catch {
+          return "";
+        }
+      })(),
+      password: "",
+      rememberMe: true,
+    },
   });
 
   const loginMutation = useMutation({
     mutationFn: (data: LoginInput) => api.post("/auth/login", data),
-    onSuccess: async () => {
+    onSuccess: async (_res, variables) => {
+      try {
+        if (variables.rememberMe) {
+          localStorage.setItem(SAVED_IDENTIFIER_KEY, variables.identifier);
+        } else {
+          localStorage.removeItem(SAVED_IDENTIFIER_KEY);
+        }
+      } catch {
+        // ignore storage errors
+      }
       await queryClient.invalidateQueries({ queryKey: ["me"] });
       navigate("/", { replace: true });
     },
@@ -68,6 +89,14 @@ export function LoginPage() {
                 {...form.register("password")}
               />
             </Field>
+            <label className="flex cursor-pointer items-center gap-2 text-[13px] text-muted-foreground">
+              <input
+                type="checkbox"
+                className="h-4 w-4 rounded accent-primary"
+                {...form.register("rememberMe")}
+              />
+              <span>Remember me (simpan sesi login di perangkat ini)</span>
+            </label>
             <FormError>{error}</FormError>
             <Button type="submit" fullWidth size="lg" loading={busy}>
               Sign in

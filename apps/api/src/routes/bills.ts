@@ -17,6 +17,8 @@ type BillWithRelations = {
   voteId: string;
   summaryId: string;
   taxPercent: number;
+  serviceChargeType: string;
+  serviceChargeValue: number;
   createdBy: string;
   createdAt: Date;
   vote: { storeName: string; groupId: string };
@@ -30,6 +32,7 @@ type BillWithRelations = {
     foodPayable: bigint;
     drinkPayable: bigint;
     taxAmount: bigint;
+    serviceChargeAmount: bigint;
     payable: bigint;
     isPaid: boolean;
     paidAt: Date | null;
@@ -57,6 +60,7 @@ async function serializeBill(bill: BillWithRelations) {
         drinkTotal,
         rawSubsidy,
         taxAmount: num(t.taxAmount),
+        serviceChargeAmount: num(t.serviceChargeAmount),
         payable: num(t.payable),
         isPaid: t.isPaid,
         paidAt: t.paidAt?.toISOString() ?? null,
@@ -87,6 +91,8 @@ async function serializeBill(bill: BillWithRelations) {
     summaryId: bill.summaryId,
     storeName: bill.vote.storeName,
     taxPercent: bill.taxPercent,
+    serviceChargeType: bill.serviceChargeType === "fixed" ? ("fixed" as const) : ("percent" as const),
+    serviceChargeValue: bill.serviceChargeValue,
     createdAt: bill.createdAt.toISOString(),
     createdBy: bill.createdBy,
     prices: bill.prices.map((p) => ({
@@ -102,6 +108,7 @@ async function serializeBill(bill: BillWithRelations) {
       payable: users.reduce((s, u) => s + u.payable, 0),
       subsidy: users.reduce((s, u) => s + u.subsidy, 0),
       tax: users.reduce((s, u) => s + u.taxAmount, 0),
+      serviceCharge: users.reduce((s, u) => s + u.serviceChargeAmount, 0),
     },
     warnings,
   };
@@ -144,6 +151,8 @@ router.post("/summaries/:id/bills", async (req, res, next) => {
       input.prices,
       input.subsidies,
       input.taxPercent,
+      input.serviceChargeType,
+      input.serviceChargeValue,
     );
 
     if (computation.rows.length === 0) {
@@ -158,6 +167,8 @@ router.post("/summaries/:id/bills", async (req, res, next) => {
           voteId: summary.voteId,
           summaryId: summary.id,
           taxPercent: input.taxPercent,
+          serviceChargeType: input.serviceChargeType,
+          serviceChargeValue: input.serviceChargeValue,
           createdBy: user.id,
         },
       });
@@ -182,6 +193,7 @@ router.post("/summaries/:id/bills", async (req, res, next) => {
           foodPayable: BigInt(row.foodPayable),
           drinkPayable: BigInt(row.drinkPayable),
           taxAmount: BigInt(row.taxAmount),
+          serviceChargeAmount: BigInt(row.serviceChargeAmount),
           payable: BigInt(row.payable),
         })),
       });

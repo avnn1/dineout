@@ -111,4 +111,36 @@ describe("computeBill", () => {
     expect(result.rows[0].payable).toBe(20_000);
     expect(result.warnings.some((w) => w.message.includes("hangus"))).toBe(true);
   });
+
+  it("menghitung service charge persen per pesanan", () => {
+    const result = computeBill(
+      [{ userId: "u1", items: [{ itemType: "food", name: "Ayam Geprek", qty: 1 }] }],
+      prices,
+      [],
+      10,
+      "percent",
+      5,
+    );
+    expect(result.rows[0].taxAmount).toBe(2_000);
+    expect(result.rows[0].serviceChargeAmount).toBe(1_000);
+    expect(result.rows[0].payable).toBe(23_000);
+  });
+
+  it("membagi service charge rupiah secara proporsional dengan total tepat", () => {
+    const result = computeBill(
+      [
+        { userId: "u1", items: [{ itemType: "food", name: "Nasi Goreng", qty: 1 }] },
+        { userId: "u2", items: [{ itemType: "food", name: "Ayam Geprek", qty: 1 }] },
+      ],
+      prices,
+      [],
+      0,
+      "fixed",
+      9_000,
+    );
+    expect(result.rows[0].serviceChargeAmount).toBe(5_000);
+    expect(result.rows[1].serviceChargeAmount).toBe(4_000);
+    expect(result.rows[0].payable).toBe(30_000);
+    expect(result.rows[1].payable).toBe(24_000);
+  });
 });

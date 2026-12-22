@@ -51,17 +51,16 @@ async function request(path: string, options: Options, retry = true): Promise<Re
     signal: options.signal,
   });
 
-  if (response.status === 401 && retry) {
+  const canTryRefresh = path !== "/auth/login" && path !== "/auth/refresh" && path !== "/auth/logout";
+  if (response.status === 401 && retry && canTryRefresh) {
     const payload = (await response
       .clone()
       .json()
       .catch(() => null)) as { error?: { code?: string } } | null;
     const code = payload?.error?.code;
-    if (code === "TOKEN_EXPIRED") {
+    if (code === "TOKEN_EXPIRED" || code === "UNAUTHENTICATED") {
       const ok = await refreshSession();
       if (ok) return request(path, options, false);
-    }
-    if (code === "TOKEN_EXPIRED" || code === "UNAUTHENTICATED") {
       window.dispatchEvent(new CustomEvent("dineout:session-expired"));
     }
   }

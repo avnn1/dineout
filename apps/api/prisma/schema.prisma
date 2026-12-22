@@ -225,12 +225,14 @@ model OrderSummaryItem {
 }
 
 model Bill {
-  id         String   @id @db.Char(36)
-  voteId     String   @map("vote_id") @db.Char(36)
-  summaryId  String   @map("summary_id") @db.Char(36)
-  taxPercent Float    @default(0) @map("tax_percent")
-  createdBy  String   @map("created_by") @db.Char(36)
-  createdAt  DateTime @default(now()) @map("created_at")
+  id                 String   @id @db.Char(36)
+  voteId             String   @map("vote_id") @db.Char(36)
+  summaryId          String   @map("summary_id") @db.Char(36)
+  taxPercent         Float    @default(0) @map("tax_percent")
+  serviceChargeType  String   @default("percent") @map("service_charge_type") @db.VarChar(10)
+  serviceChargeValue Float    @default(0) @map("service_charge_value")
+  createdBy          String   @map("created_by") @db.Char(36)
+  createdAt          DateTime @default(now()) @map("created_at")
 
   vote    Vote           @relation(fields: [voteId], references: [id], onDelete: Cascade)
   summary OrderSummary   @relation(fields: [summaryId], references: [id], onDelete: Cascade)
@@ -263,10 +265,11 @@ model BillUserTotal {
   drinkTotal   BigInt @default(0) @map("drink_total")
   foodSubsidy  BigInt @default(0) @map("food_subsidy")
   drinkSubsidy BigInt @default(0) @map("drink_subsidy")
-  foodPayable  BigInt @default(0) @map("food_payable")
-  drinkPayable BigInt @default(0) @map("drink_payable")
-  taxAmount    BigInt    @default(0) @map("tax_amount")
-  payable      BigInt    @default(0)
+  foodPayable         BigInt    @default(0) @map("food_payable")
+  drinkPayable        BigInt    @default(0) @map("drink_payable")
+  taxAmount           BigInt    @default(0) @map("tax_amount")
+  serviceChargeAmount BigInt    @default(0) @map("service_charge_amount")
+  payable             BigInt    @default(0)
   isPaid       Boolean   @default(false) @map("is_paid")
   paidAt       DateTime? @map("paid_at")
 

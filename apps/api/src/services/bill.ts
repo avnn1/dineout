@@ -1,4 +1,9 @@
-import { calculateBillLine, normalizeItemName, type ItemType } from "@dineout/shared";
+import {
+  calculateBillLine,
+  normalizeItemName,
+  type ItemType,
+  type ServiceChargeType,
+} from "@dineout/shared";
 
 export interface PriceEntry {
   itemType: ItemType;
@@ -26,6 +31,7 @@ export interface BillUserRow {
   foodPayable: number;
   drinkPayable: number;
   taxAmount: number;
+  serviceChargeAmount: number;
   payable: number;
 }
 
@@ -101,11 +107,43 @@ export function matchPrice(
   return null;
 }
 
+function allocateServiceCharges(
+  subtotals: number[],
+  serviceChargeType: ServiceChargeType,
+  serviceChargeValue: number,
+): number[] {
+  if (subtotals.length === 0 || serviceChargeValue <= 0) {
+    return subtotals.map(() => 0);
+  }
+  if (serviceChargeType === "percent") {
+    return subtotals.map((sub) => Math.round((sub * serviceChargeValue) / 100));
+  }
+  const totalFixed = Math.max(0, Math.round(serviceChargeValue));
+  const totalWeight = subtotals.reduce((s, w) => s + w, 0);
+  const weights = totalWeight > 0 ? subtotals : subtotals.map(() => 1);
+  const denom = totalWeight > 0 ? totalWeight : subtotals.length;
+
+  const exact = weights.map((w) => (w * totalFixed) / denom);
+  const floors = exact.map((v) => Math.floor(v));
+  const remainder = totalFixed - floors.reduce((s, v) => s + v, 0);
+
+  const byRemainder = exact
+    .map((v, idx) => ({ idx, frac: v - floors[idx] }))
+    .sort((a, b) => b.frac - a.frac || a.idx - b.idx);
+
+  for (let i = 0; i < remainder; i += 1) {
+    floors[byRemainder[i % byRemainder.length].idx] += 1;
+  }
+  return floors;
+}
+
 export function computeBill(
   orders: BillOrderInput[],
   prices: PriceEntry[],
   subsidies: SubsidyEntry[],
   taxPercent = 0,
+  serviceChargeType: ServiceChargeType = "percent",
+  serviceChargeValue = 0,
 ): BillComputation {
   const index = buildIndex(prices);
   const subsidyMap = new Map(subsidies.map((s) => [s.userId, s]));
@@ -113,7 +151,7 @@ export function computeBill(
 
   const unmatched = new Map<string, { name: string; itemType: ItemType }>();
 
-  const rows: BillUserRow[] = orders.map((order) => {
+  const orderTotals = orders.map((order) => {
     let foodTotal = 0;
     let drinkTotal = 0;
 
@@ -131,17 +169,33 @@ export function computeBill(
       else drinkTotal += lineTotal;
     }
 
-    const subsidy = subsidyMap.get(order.userId)?.subsidy ?? 0;
-    const line = calculateBillLine(foodTotal, drinkTotal, subsidy, taxPercent);
+    return { userId: order.userId, foodTotal, drinkTotal };
+  });
+
+  const serviceCharges = allocateServiceCharges(
+    orderTotals.map((o) => o.foodTotal + o.drinkTotal),
+    serviceChargeType,
+    serviceChargeValue,
+  );
+
+  const rows: BillUserRow[] = orderTotals.map(({ userId, foodTotal, drinkTotal }, idx) => {
+    const subsidy = subsidyMap.get(userId)?.subsidy ?? 0;
+    const line = calculateBillLine(
+      foodTotal,
+      drinkTotal,
+      subsidy,
+      taxPercent,
+      serviceCharges[idx] ?? 0,
+    );
 
     if (subsidy > drinkTotal) {
       warnings.push({
-        userId: order.userId,
+        userId,
         message: `Subsidi minuman melebihi total minuman; sisa Rp${subsidy - drinkTotal} hangus.`,
       });
     }
 
-    return { userId: order.userId, ...line };
+    return { userId, ...line };
   });
 
   for (const item of unmatched.values()) {

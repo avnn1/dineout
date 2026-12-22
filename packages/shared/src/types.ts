@@ -1,4 +1,4 @@
-import type { ItemType, PlaceRequestStatus, VoteStatus } from "./constants.js";
+import type { ItemType, PlaceRequestStatus, ServiceChargeType, VoteStatus } from "./constants.js";
 
 export type Role = "admin" | "mod" | "member";
 
@@ -163,6 +163,7 @@ export interface BillUserTotalRow {
   drinkTotal: number;
   subsidy: number;
   taxAmount: number;
+  serviceChargeAmount: number;
   payable: number;
   isPaid: boolean;
   paidAt: string | null;
@@ -174,6 +175,8 @@ export interface BillResponse {
   summaryId: string;
   storeName: string;
   taxPercent: number;
+  serviceChargeType: ServiceChargeType;
+  serviceChargeValue: number;
   createdAt: string;
   createdBy: string;
   prices: BillPriceRow[];
@@ -184,6 +187,7 @@ export interface BillResponse {
     payable: number;
     subsidy: number;
     tax: number;
+    serviceCharge: number;
   };
   warnings: Array<{ userId?: string; message: string }>;
 }

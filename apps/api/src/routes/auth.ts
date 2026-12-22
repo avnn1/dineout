@@ -52,15 +52,19 @@ async function issueSession(
   res: import("express").Response,
   user: { id: string; accountType: "admin" | "member" },
   session: SessionTarget = {},
+  rememberMe = true,
 ) {
   const groupId = session.groupId ?? null;
-  const accessToken = signAccessToken({
-    sub: user.id,
-    accountType: user.accountType,
-    groupId,
-    role: session.role ?? null,
-  });
-  const refresh = signRefreshToken(user.id);
+  const accessToken = signAccessToken(
+    {
+      sub: user.id,
+      accountType: user.accountType,
+      groupId,
+      role: session.role ?? null,
+    },
+    rememberMe,
+  );
+  const refresh = signRefreshToken(user.id, rememberMe);
   await prisma.refreshToken.create({
     data: {
       id: refresh.jti,
@@ -69,7 +73,7 @@ async function issueSession(
       expiresAt: refresh.expiresAt,
     },
   });
-  setAuthCookies(res, accessToken, refresh.token);
+  setAuthCookies(res, accessToken, refresh.token, rememberMe);
 }
 
 async function authenticateAdminByEmail(email: string, password: string) {
@@ -112,7 +116,7 @@ router.post("/login", loginLimiter, async (req, res, next) => {
       throw unauthorized("Email/username atau password salah");
     }
 
-    await issueSession(res, result.user, result.session);
+    await issueSession(res, result.user, result.session, input.rememberMe);
     res.json({ user: publicUser(result.user) });
   } catch (err) {
     next(err);
@@ -141,11 +145,14 @@ router.post("/refresh", async (req, res, next) => {
         }))?.role ?? null
       : null;
 
+    const rememberMe =
+      stored.expiresAt.getTime() - stored.createdAt.getTime() > 45 * 24 * 60 * 60 * 1000;
+
     await prisma.refreshToken.update({
       where: { id: stored.id },
       data: { revokedAt: new Date() },
     });
-    await issueSession(res, user, { groupId: stored.groupId, role });
+    await issueSession(res, user, { groupId: stored.groupId, role }, rememberMe);
     res.status(204).end();
   } catch (err) {
     next(err);
@@ -209,6 +216,10 @@ router.patch("/password", requireAuth, async (req, res, next) => {
     await prisma.refreshToken.updateMany({
       where: { userId: user.id, revokedAt: null },
       data: { revokedAt: new Date() },
+    });
+    await issueSession(res, user, {
+      groupId: req.auth?.groupId ?? null,
+      role: req.auth?.role ?? null,
     });
     res.status(204).end();
   } catch (err) {

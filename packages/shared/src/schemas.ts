@@ -56,6 +56,7 @@ export const loginSchema = z.object({
       "Format email atau username tidak valid",
     ),
   password: z.string().min(1, "Password wajib diisi"),
+  rememberMe: z.boolean().optional().default(true),
 });
 export type LoginInput = z.infer<typeof loginSchema>;
 
@@ -260,11 +261,35 @@ export const billSubsidySchema = z.object({
 });
 export type BillSubsidyInput = z.infer<typeof billSubsidySchema>;
 
-export const createBillSchema = z.object({
-  prices: z.array(billPriceSchema).min(1, "Add at least one price").max(200),
-  subsidies: z.array(billSubsidySchema).max(200).default([]),
-  taxPercent: z.number().min(0, "Pajak tidak boleh negatif").max(LIMITS.taxPercent, "Pajak maks. 100%").default(0),
-});
+export const serviceChargeTypeSchema = z.enum(["percent", "fixed"]);
+
+export const createBillSchema = z
+  .object({
+    prices: z.array(billPriceSchema).min(1, "Add at least one price").max(200),
+    subsidies: z.array(billSubsidySchema).max(200).default([]),
+    taxPercent: z.number().min(0, "Pajak tidak boleh negatif").max(LIMITS.taxPercent, "Pajak maks. 100%").default(0),
+    serviceChargeType: serviceChargeTypeSchema.default("percent"),
+    serviceChargeValue: z.number().min(0, "Service charge tidak boleh negatif").default(0),
+  })
+  .superRefine((data, ctx) => {
+    if (data.serviceChargeType === "percent" && data.serviceChargeValue > LIMITS.serviceChargePercent) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Service charge persen maks. 100%",
+        path: ["serviceChargeValue"],
+      });
+    }
+    if (
+      data.serviceChargeType === "fixed" &&
+      data.serviceChargeValue > LIMITS.serviceChargeFixed
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Nominal service charge terlalu besar",
+        path: ["serviceChargeValue"],
+      });
+    }
+  });
 export type CreateBillInput = z.infer<typeof createBillSchema>;
 
 export const billPaymentStatusSchema = z.object({
