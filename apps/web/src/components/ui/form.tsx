@@ -14,8 +14,21 @@ const fieldBase =
   "w-full rounded-md border border-input bg-card px-3 text-base sm:text-sm text-foreground placeholder:text-muted-foreground/70 transition-[border-color,box-shadow] duration-150 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/15 disabled:cursor-not-allowed disabled:opacity-60";
 
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(
-  function Input({ className, ...props }, ref) {
-    return <input ref={ref} className={cn(fieldBase, "h-11 sm:h-10", className)} {...props} />;
+  function Input({ className, type, onWheel, ...props }, ref) {
+    return (
+      <input
+        ref={ref}
+        type={type}
+        className={cn(fieldBase, "h-11 sm:h-10", className)}
+        onWheel={(event) => {
+          if (type === "number") {
+            event.currentTarget.blur();
+          }
+          onWheel?.(event);
+        }}
+        {...props}
+      />
+    );
   },
 );
 
