@@ -29,20 +29,22 @@ export function OrdersPanel({ voteId, canRecap }: { voteId: string; canRecap: bo
             <span className="nums">{totals.drinkItems}</span> minuman
           </p>
         </div>
-        {canRecap ? (
+        {orders.length > 0 || canRecap ? (
           <div className="flex flex-wrap gap-2">
             {orders.length > 0 ? (
-              <Link to={`/votes/${voteId}/print`}>
+              <Link to={`/votes/${voteId}/print`} state={{ fromSummary: !canRecap, view: "people" }}>
                 <Button variant="outline" size="sm">
                   <Printer className="h-3.5 w-3.5" /> Cetak pesanan
                 </Button>
               </Link>
             ) : null}
-            <Link to={`/votes/${voteId}/summary`}>
-              <Button variant="outline" size="sm">
-                Recap <ArrowRight className="h-3.5 w-3.5" />
-              </Button>
-            </Link>
+            {canRecap ? (
+              <Link to={`/votes/${voteId}/summary`}>
+                <Button variant="outline" size="sm">
+                  Recap <ArrowRight className="h-3.5 w-3.5" />
+                </Button>
+              </Link>
+            ) : null}
           </div>
         ) : null}
       </CardHeader>

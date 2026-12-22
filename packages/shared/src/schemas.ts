@@ -268,14 +268,36 @@ export const createBillSchema = z
     prices: z.array(billPriceSchema).min(1, "Add at least one price").max(200),
     subsidies: z.array(billSubsidySchema).max(200).default([]),
     taxPercent: z.number().min(0, "Pajak tidak boleh negatif").max(LIMITS.taxPercent, "Pajak maks. 100%").default(0),
+    taxType: serviceChargeTypeSchema.default("percent"),
+    taxValue: z.number().min(0, "Pajak tidak boleh negatif").optional(),
+    serviceChargeLabel: z
+      .string()
+      .trim()
+      .max(LIMITS.serviceChargeLabel, "Nama biaya maks. 100 karakter")
+      .optional(),
     serviceChargeType: serviceChargeTypeSchema.default("percent"),
-    serviceChargeValue: z.number().min(0, "Service charge tidak boleh negatif").default(0),
+    serviceChargeValue: z.number().min(0, "Biaya lain-lain tidak boleh negatif").default(0),
   })
   .superRefine((data, ctx) => {
+    const effectiveTaxValue = data.taxValue ?? data.taxPercent;
+    if (data.taxType === "percent" && effectiveTaxValue > LIMITS.taxPercent) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Pajak persen maks. 100%",
+        path: ["taxValue"],
+      });
+    }
+    if (data.taxType === "fixed" && effectiveTaxValue > LIMITS.taxFixed) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Nominal pajak terlalu besar",
+        path: ["taxValue"],
+      });
+    }
     if (data.serviceChargeType === "percent" && data.serviceChargeValue > LIMITS.serviceChargePercent) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        message: "Service charge persen maks. 100%",
+        message: "Biaya lain-lain persen maks. 100%",
         path: ["serviceChargeValue"],
       });
     }
@@ -285,7 +307,7 @@ export const createBillSchema = z
     ) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        message: "Nominal service charge terlalu besar",
+        message: "Nominal biaya lain-lain terlalu besar",
         path: ["serviceChargeValue"],
       });
     }

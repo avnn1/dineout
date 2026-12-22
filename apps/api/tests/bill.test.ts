@@ -143,4 +143,24 @@ describe("computeBill", () => {
     expect(result.rows[0].payable).toBe(30_000);
     expect(result.rows[1].payable).toBe(24_000);
   });
+
+  it("membagi pajak rupiah secara proporsional dengan total tepat", () => {
+    const result = computeBill(
+      [
+        { userId: "u1", items: [{ itemType: "food", name: "Nasi Goreng", qty: 1 }] },
+        { userId: "u2", items: [{ itemType: "food", name: "Ayam Geprek", qty: 1 }] },
+      ],
+      prices,
+      [],
+      0,
+      "percent",
+      0,
+      "fixed",
+      9_000,
+    );
+    expect(result.rows[0].taxAmount).toBe(5_000);
+    expect(result.rows[1].taxAmount).toBe(4_000);
+    expect(result.rows[0].payable).toBe(30_000);
+    expect(result.rows[1].payable).toBe(24_000);
+  });
 });

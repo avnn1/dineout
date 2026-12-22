@@ -1,5 +1,11 @@
 import { Router } from "express";
-import { billPaymentStatusSchema, createBillSchema, formatRupiah, uuidSchema } from "@dineout/shared";
+import {
+  DEFAULT_OTHER_FEE_LABEL,
+  billPaymentStatusSchema,
+  createBillSchema,
+  formatRupiah,
+  uuidSchema,
+} from "@dineout/shared";
 import { prisma } from "../db/prisma.js";
 import { randomId } from "../lib/crypto.js";
 import { badRequest, forbidden, notFound } from "../lib/errors.js";
@@ -17,6 +23,9 @@ type BillWithRelations = {
   voteId: string;
   summaryId: string;
   taxPercent: number;
+  taxType: string;
+  taxValue: number;
+  serviceChargeLabel: string;
   serviceChargeType: string;
   serviceChargeValue: number;
   createdBy: string;
@@ -91,6 +100,9 @@ async function serializeBill(bill: BillWithRelations) {
     summaryId: bill.summaryId,
     storeName: bill.vote.storeName,
     taxPercent: bill.taxPercent,
+    taxType: bill.taxType === "fixed" ? ("fixed" as const) : ("percent" as const),
+    taxValue: bill.taxValue > 0 ? bill.taxValue : bill.taxPercent,
+    serviceChargeLabel: bill.serviceChargeLabel?.trim() || DEFAULT_OTHER_FEE_LABEL,
     serviceChargeType: bill.serviceChargeType === "fixed" ? ("fixed" as const) : ("percent" as const),
     serviceChargeValue: bill.serviceChargeValue,
     createdAt: bill.createdAt.toISOString(),
@@ -143,6 +155,10 @@ router.post("/summaries/:id/bills", async (req, res, next) => {
     });
     if (orders.length === 0) throw badRequest("There are no orders to bill yet");
 
+    const effectiveTaxType = input.taxType ?? "percent";
+    const effectiveTaxValue = input.taxValue ?? input.taxPercent;
+    const effectiveFeeLabel = input.serviceChargeLabel?.trim() || DEFAULT_OTHER_FEE_LABEL;
+
     const computation = computeBill(
       orders.map((o) => ({
         userId: o.userId,
@@ -150,9 +166,11 @@ router.post("/summaries/:id/bills", async (req, res, next) => {
       })),
       input.prices,
       input.subsidies,
-      input.taxPercent,
+      effectiveTaxType === "percent" ? effectiveTaxValue : 0,
       input.serviceChargeType,
       input.serviceChargeValue,
+      effectiveTaxType,
+      effectiveTaxValue,
     );
 
     if (computation.rows.length === 0) {
@@ -166,7 +184,10 @@ router.post("/summaries/:id/bills", async (req, res, next) => {
           id: billId,
           voteId: summary.voteId,
           summaryId: summary.id,
-          taxPercent: input.taxPercent,
+          taxPercent: effectiveTaxType === "percent" ? effectiveTaxValue : 0,
+          taxType: effectiveTaxType,
+          taxValue: effectiveTaxValue,
+          serviceChargeLabel: effectiveFeeLabel,
           serviceChargeType: input.serviceChargeType,
           serviceChargeValue: input.serviceChargeValue,
           createdBy: user.id,

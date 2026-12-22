@@ -175,6 +175,9 @@ export interface BillResponse {
   summaryId: string;
   storeName: string;
   taxPercent: number;
+  taxType: ServiceChargeType;
+  taxValue: number;
+  serviceChargeLabel: string;
   serviceChargeType: ServiceChargeType;
   serviceChargeValue: number;
   createdAt: string;

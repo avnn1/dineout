@@ -4,6 +4,7 @@ import { Check, Copy, Download, FileSpreadsheet, Receipt, UsersRound } from "luc
 import { toPng } from "html-to-image";
 import {
   DEFAULT_DRINK_SUBSIDY,
+  DEFAULT_OTHER_FEE_LABEL,
   ITEM_TYPE_LABEL,
   LIMITS,
   buildXlsx,
@@ -38,6 +39,7 @@ interface PriceRow {
   key: string;
   itemType: ItemType;
   name: string;
+  qty: number;
   price: number;
   extra?: boolean;
 }
@@ -51,7 +53,9 @@ function BillBuilder({ summaryId }: { summaryId: string }) {
 
   const [prices, setPrices] = useState<PriceRow[]>([]);
   const [subsidies, setSubsidies] = useState<Record<string, string>>({});
-  const [taxPercent, setTaxPercent] = useState("");
+  const [taxType, setTaxType] = useState<ServiceChargeType>("percent");
+  const [taxValue, setTaxValue] = useState("");
+  const [serviceChargeLabel, setServiceChargeLabel] = useState(DEFAULT_OTHER_FEE_LABEL);
   const [serviceChargeType, setServiceChargeType] = useState<ServiceChargeType>("percent");
   const [serviceChargeValue, setServiceChargeValue] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -65,6 +69,7 @@ function BillBuilder({ summaryId }: { summaryId: string }) {
       key: item.id,
       itemType: item.itemType,
       name: item.name,
+      qty: item.totalQty,
       price: 0,
     }));
 
@@ -82,11 +87,15 @@ function BillBuilder({ summaryId }: { summaryId: string }) {
       for (const item of order.items) {
         if (covered(item.itemType, item.name)) continue;
         const key = `${item.itemType}|${normalizeItemName(item.name)}`;
-        if (!extras.has(key)) {
+        const existing = extras.get(key);
+        if (existing) {
+          existing.qty += item.qty;
+        } else {
           extras.set(key, {
             key,
             itemType: item.itemType,
             name: item.name,
+            qty: item.qty,
             price: 0,
             extra: true,
           });
@@ -125,22 +134,30 @@ function BillBuilder({ summaryId }: { summaryId: string }) {
       setError("Harga tidak valid");
       return;
     }
-    const parsedTax = taxPercent.trim() === "" ? 0 : Number(taxPercent);
-    if (!Number.isFinite(parsedTax) || parsedTax < 0 || parsedTax > 100) {
+    const parsedTax = taxValue.trim() === "" ? 0 : Number(taxValue);
+    if (!Number.isFinite(parsedTax) || parsedTax < 0) {
+      setError("Pajak tidak valid");
+      return;
+    }
+    if (taxType === "percent" && parsedTax > LIMITS.taxPercent) {
       setError("Persentase pajak harus antara 0% sampai 100%");
+      return;
+    }
+    if (taxType === "fixed" && parsedTax > LIMITS.taxFixed) {
+      setError("Nominal pajak terlalu besar");
       return;
     }
     const parsedService = serviceChargeValue.trim() === "" ? 0 : Number(serviceChargeValue);
     if (!Number.isFinite(parsedService) || parsedService < 0) {
-      setError("Service charge tidak valid");
+      setError("Biaya lain-lain tidak valid");
       return;
     }
     if (serviceChargeType === "percent" && parsedService > LIMITS.serviceChargePercent) {
-      setError("Service charge persen harus antara 0% sampai 100%");
+      setError("Biaya lain-lain persen harus antara 0% sampai 100%");
       return;
     }
     if (serviceChargeType === "fixed" && parsedService > LIMITS.serviceChargeFixed) {
-      setError("Nominal service charge terlalu besar");
+      setError("Nominal biaya lain-lain terlalu besar");
       return;
     }
     const payload = {
@@ -153,7 +170,10 @@ function BillBuilder({ summaryId }: { summaryId: string }) {
         userId: order.userId,
         subsidy: Math.max(0, Math.trunc(Number(subsidies[order.userId] ?? 0) || 0)),
       })),
-      taxPercent: parsedTax,
+      taxPercent: taxType === "percent" ? parsedTax : 0,
+      taxType,
+      taxValue: taxType === "fixed" ? Math.round(parsedTax) : parsedTax,
+      serviceChargeLabel: serviceChargeLabel.trim() || DEFAULT_OTHER_FEE_LABEL,
       serviceChargeType,
       serviceChargeValue: serviceChargeType === "fixed" ? Math.round(parsedService) : parsedService,
     };
@@ -194,18 +214,27 @@ function BillBuilder({ summaryId }: { summaryId: string }) {
           {(["food", "drink"] as ItemType[]).map((type) => {
             const rows = prices.filter((row) => row.itemType === type);
             if (rows.length === 0) return null;
+            const totalQty = rows.reduce((sum, row) => sum + row.qty, 0);
             return (
               <div key={type} className="rounded-md border border-border">
-                <div className="border-b border-border px-3 py-2 text-[13px] font-semibold">
-                  {ITEM_TYPE_LABEL[type]}
+                <div className="flex items-center justify-between border-b border-border px-3 py-2 text-[13px] font-semibold">
+                  <span>{ITEM_TYPE_LABEL[type]}</span>
+                  <span className="nums text-2xs font-medium text-muted-foreground">
+                    Total {totalQty} porsi
+                  </span>
                 </div>
                 <div className="divide-y divide-border">
                   {rows.map((row) => (
                     <div key={row.key} className="flex items-center gap-2 px-3 py-2">
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-[13px]">{row.name}</p>
+                        <p className="flex items-center gap-1.5 text-[13px]">
+                          <span className="nums inline-flex shrink-0 items-center rounded bg-muted px-1.5 py-0.5 text-2xs font-semibold text-foreground">
+                            {row.qty}×
+                          </span>
+                          <span className="truncate">{row.name}</span>
+                        </p>
                         {row.extra ? (
-                          <p className="text-2xs text-amber-700">Ditambahkan dari pesanan</p>
+                          <p className="mt-0.5 text-2xs text-amber-700">Ditambahkan dari pesanan</p>
                         ) : null}
                       </div>
                       <div className="relative w-36 shrink-0">
@@ -280,37 +309,18 @@ function BillBuilder({ summaryId }: { summaryId: string }) {
 
       <Card>
         <CardHeader>
-          <CardTitle>Pajak &amp; service charge</CardTitle>
+          <CardTitle>Pajak &amp; biaya lain-lain</CardTitle>
           <p className="mt-0.5 text-[13px] text-muted-foreground">
-            Opsional. Atur pajak (%) dan biaya layanan yang fleksibel dalam persen (%) atau Rupiah (Rp).
+            Opsional. Pajak dan biaya lain-lain bisa dalam persen (%) atau Rupiah (Rp), dan nama biaya lain-lain bisa diubah.
           </p>
         </CardHeader>
-        <CardBody className="grid gap-4 sm:grid-cols-2">
-          <Field label="Pajak (%)" hint="Dari subtotal pesanan tiap anggota">
-            <div className="relative w-40">
-              <Input
-                type="number"
-                min={0}
-                max={100}
-                step="any"
-                inputMode="decimal"
-                className="nums h-9 pr-8 text-right"
-                placeholder="0"
-                value={taxPercent}
-                onChange={(event) => setTaxPercent(event.target.value)}
-              />
-              <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-2xs text-muted-foreground">
-                %
-              </span>
-            </div>
-          </Field>
-
+        <CardBody className="grid gap-5 sm:grid-cols-2">
           <Field
-            label="Service charge"
+            label="Pajak"
             hint={
-              serviceChargeType === "percent"
+              taxType === "percent"
                 ? "Dihitung dalam persen dari subtotal pesanan"
-                : "Total service charge di struk, dibagi proporsional"
+                : "Total pajak di struk, dibagi proporsional"
             }
           >
             <div className="flex flex-wrap items-center gap-2">
@@ -325,12 +335,12 @@ function BillBuilder({ summaryId }: { summaryId: string }) {
                     key={mode.value}
                     type="button"
                     onClick={() => {
-                      setServiceChargeType(mode.value);
-                      setServiceChargeValue("");
+                      setTaxType(mode.value);
+                      setTaxValue("");
                     }}
                     className={cn(
                       "rounded px-2.5 py-1 text-2xs font-medium transition-colors",
-                      serviceChargeType === mode.value
+                      taxType === mode.value
                         ? "bg-card text-foreground shadow-xs"
                         : "text-muted-foreground hover:text-foreground",
                     )}
@@ -340,7 +350,7 @@ function BillBuilder({ summaryId }: { summaryId: string }) {
                 ))}
               </div>
               <div className="relative w-36">
-                {serviceChargeType === "fixed" ? (
+                {taxType === "fixed" ? (
                   <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-2xs text-muted-foreground">
                     Rp
                   </span>
@@ -348,26 +358,99 @@ function BillBuilder({ summaryId }: { summaryId: string }) {
                 <Input
                   type="number"
                   min={0}
-                  max={
-                    serviceChargeType === "percent"
-                      ? LIMITS.serviceChargePercent
-                      : LIMITS.serviceChargeFixed
-                  }
-                  step={serviceChargeType === "percent" ? "any" : 500}
-                  inputMode={serviceChargeType === "percent" ? "decimal" : "numeric"}
+                  max={taxType === "percent" ? LIMITS.taxPercent : LIMITS.taxFixed}
+                  step={taxType === "percent" ? "any" : 500}
+                  inputMode={taxType === "percent" ? "decimal" : "numeric"}
                   className={cn(
                     "nums h-9 text-right",
-                    serviceChargeType === "fixed" ? "pl-7" : "pr-8",
+                    taxType === "fixed" ? "pl-7" : "pr-8",
                   )}
                   placeholder="0"
-                  value={serviceChargeValue}
-                  onChange={(event) => setServiceChargeValue(event.target.value)}
+                  value={taxValue}
+                  onChange={(event) => setTaxValue(event.target.value)}
                 />
-                {serviceChargeType === "percent" ? (
+                {taxType === "percent" ? (
                   <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-2xs text-muted-foreground">
                     %
                   </span>
                 ) : null}
+              </div>
+            </div>
+          </Field>
+
+          <Field
+            label="Nama biaya lain-lain"
+            hint={
+              serviceChargeType === "percent"
+                ? "Dihitung dalam persen dari subtotal pesanan"
+                : "Total biaya di struk, dibagi proporsional"
+            }
+          >
+            <div className="space-y-2">
+              <Input
+                type="text"
+                maxLength={LIMITS.serviceChargeLabel}
+                className="h-9"
+                placeholder={DEFAULT_OTHER_FEE_LABEL}
+                value={serviceChargeLabel}
+                onChange={(event) => setServiceChargeLabel(event.target.value)}
+              />
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="inline-flex rounded-md border border-border bg-muted/40 p-0.5">
+                  {(
+                    [
+                      { value: "percent", label: "% Persen" },
+                      { value: "fixed", label: "Rp Nominal" },
+                    ] as const
+                  ).map((mode) => (
+                    <button
+                      key={mode.value}
+                      type="button"
+                      onClick={() => {
+                        setServiceChargeType(mode.value);
+                        setServiceChargeValue("");
+                      }}
+                      className={cn(
+                        "rounded px-2.5 py-1 text-2xs font-medium transition-colors",
+                        serviceChargeType === mode.value
+                          ? "bg-card text-foreground shadow-xs"
+                          : "text-muted-foreground hover:text-foreground",
+                      )}
+                    >
+                      {mode.label}
+                    </button>
+                  ))}
+                </div>
+                <div className="relative w-36">
+                  {serviceChargeType === "fixed" ? (
+                    <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-2xs text-muted-foreground">
+                      Rp
+                    </span>
+                  ) : null}
+                  <Input
+                    type="number"
+                    min={0}
+                    max={
+                      serviceChargeType === "percent"
+                        ? LIMITS.serviceChargePercent
+                        : LIMITS.serviceChargeFixed
+                    }
+                    step={serviceChargeType === "percent" ? "any" : 500}
+                    inputMode={serviceChargeType === "percent" ? "decimal" : "numeric"}
+                    className={cn(
+                      "nums h-9 text-right",
+                      serviceChargeType === "fixed" ? "pl-7" : "pr-8",
+                    )}
+                    placeholder="0"
+                    value={serviceChargeValue}
+                    onChange={(event) => setServiceChargeValue(event.target.value)}
+                  />
+                  {serviceChargeType === "percent" ? (
+                    <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-2xs text-muted-foreground">
+                      %
+                    </span>
+                  ) : null}
+                </div>
               </div>
             </div>
           </Field>
@@ -418,9 +501,15 @@ function BillDetail({ billId }: { billId: string }) {
     );
   };
 
+  const hasTax = (bill.taxValue ?? bill.taxPercent) > 0;
+  const effectiveTaxValue = bill.taxValue ?? bill.taxPercent;
+  const taxLabel = bill.taxType === "fixed" ? "Pajak" : `Pajak (${effectiveTaxValue}%)`;
   const hasService = bill.serviceChargeValue > 0;
+  const otherFeeName = bill.serviceChargeLabel?.trim() || DEFAULT_OTHER_FEE_LABEL;
   const serviceLabel =
-    bill.serviceChargeType === "percent" ? `Service (${bill.serviceChargeValue}%)` : "Service";
+    bill.serviceChargeType === "percent"
+      ? `${otherFeeName} (${bill.serviceChargeValue}%)`
+      : otherFeeName;
 
   const handleExportExcel = () => {
     if (paidUsers.length === 0) {
@@ -435,9 +524,7 @@ function BillDetail({ billId }: { billId: string }) {
       { header: "Makan", width: 14, numeric: true },
       { header: "Minum", width: 14, numeric: true },
       { header: "Subsidi Minum", width: 16, numeric: true },
-      ...(bill.taxPercent > 0
-        ? [{ header: `Pajak (${bill.taxPercent}%)`, width: 15, numeric: true }]
-        : []),
+      ...(hasTax ? [{ header: taxLabel, width: 15, numeric: true }] : []),
       ...(hasService ? [{ header: serviceLabel, width: 16, numeric: true }] : []),
       { header: "Total Bayar", width: 16, numeric: true },
       { header: "Status", width: 14 },
@@ -452,7 +539,7 @@ function BillDetail({ billId }: { billId: string }) {
         user.foodTotal,
         user.drinkTotal,
         user.subsidy,
-        ...(bill.taxPercent > 0 ? [user.taxAmount] : []),
+        ...(hasTax ? [user.taxAmount] : []),
         ...(hasService ? [user.serviceChargeAmount] : []),
         user.payable,
         "Sudah bayar",
@@ -469,7 +556,7 @@ function BillDetail({ billId }: { billId: string }) {
         paidUsers.reduce((s, u) => s + u.foodTotal, 0),
         paidUsers.reduce((s, u) => s + u.drinkTotal, 0),
         paidUsers.reduce((s, u) => s + u.subsidy, 0),
-        ...(bill.taxPercent > 0 ? [paidUsers.reduce((s, u) => s + u.taxAmount, 0)] : []),
+        ...(hasTax ? [paidUsers.reduce((s, u) => s + u.taxAmount, 0)] : []),
         ...(hasService
           ? [paidUsers.reduce((s, u) => s + u.serviceChargeAmount, 0)]
           : []),
@@ -572,13 +659,11 @@ function BillDetail({ billId }: { billId: string }) {
             <div className="text-right">
               <p className="text-2xs text-muted-foreground">Total tagihan</p>
               <p className="nums text-lg font-semibold">{formatRupiah(bill.totals.payable)}</p>
-              {bill.taxPercent > 0 || hasService ? (
+              {hasTax || hasService ? (
                 <p className="nums text-2xs text-muted-foreground">
                   Termasuk{" "}
                   {[
-                    bill.taxPercent > 0
-                      ? `pajak ${bill.taxPercent}% (${formatRupiah(bill.totals.tax)})`
-                      : null,
+                    hasTax ? `${taxLabel.toLowerCase()} (${formatRupiah(bill.totals.tax)})` : null,
                     hasService
                       ? `${serviceLabel.toLowerCase()} (${formatRupiah(bill.totals.serviceCharge)})`
                       : null,
@@ -637,10 +722,10 @@ function BillDetail({ billId }: { billId: string }) {
                     <span className="nums text-success">−{formatRupiah(user.subsidy)}</span>
                   </div>
                 ) : null}
-                {bill.taxPercent > 0 ? (
+                {hasTax ? (
                   <div className="mt-1.5 flex items-center justify-between rounded border border-border bg-muted/20 px-2 py-1 text-2xs">
                     <span className="uppercase tracking-wide text-muted-foreground">
-                      Pajak ({bill.taxPercent}%)
+                      {taxLabel}
                     </span>
                     <span className="nums text-foreground">+{formatRupiah(user.taxAmount)}</span>
                   </div>
@@ -671,8 +756,8 @@ function BillDetail({ billId }: { billId: string }) {
                   <th className="px-3 py-2 text-right font-medium">Makan</th>
                   <th className="px-3 py-2 text-right font-medium">Minum</th>
                   <th className="px-3 py-2 text-right font-medium">Subsidi minum</th>
-                  {bill.taxPercent > 0 ? (
-                    <th className="px-3 py-2 text-right font-medium">Pajak ({bill.taxPercent}%)</th>
+                  {hasTax ? (
+                    <th className="px-3 py-2 text-right font-medium">{taxLabel}</th>
                   ) : null}
                   {hasService ? (
                     <th className="px-3 py-2 text-right font-medium">{serviceLabel}</th>
@@ -700,7 +785,7 @@ function BillDetail({ billId }: { billId: string }) {
                     >
                       {user.subsidy > 0 ? `−${formatRupiah(user.subsidy)}` : "—"}
                     </td>
-                    {bill.taxPercent > 0 ? (
+                    {hasTax ? (
                       <td className="nums px-3 py-2.5 text-right text-muted-foreground">
                         +{formatRupiah(user.taxAmount)}
                       </td>
@@ -745,7 +830,7 @@ function BillDetail({ billId }: { billId: string }) {
                   <td className="nums px-3 py-2.5 text-right text-success">
                     −{formatRupiah(bill.totals.subsidy)}
                   </td>
-                  {bill.taxPercent > 0 ? (
+                  {hasTax ? (
                     <td className="nums px-3 py-2.5 text-right text-muted-foreground">
                       +{formatRupiah(bill.totals.tax)}
                     </td>
@@ -800,8 +885,14 @@ function billToText(bill: BillResponse): string {
   lines.push(`Tagihan — ${bill.storeName}`);
   lines.push(new Date(bill.createdAt).toLocaleString("id-ID", { timeZone: "Asia/Jakarta" }));
   lines.push("");
+  const effectiveTaxValue = bill.taxValue ?? bill.taxPercent;
+  const hasTax = effectiveTaxValue > 0;
+  const taxLabel = bill.taxType === "fixed" ? "Pajak" : `Pajak (${effectiveTaxValue}%)`;
+  const otherFeeName = bill.serviceChargeLabel?.trim() || DEFAULT_OTHER_FEE_LABEL;
   const serviceLabel =
-    bill.serviceChargeType === "percent" ? `Service (${bill.serviceChargeValue}%)` : "Service";
+    bill.serviceChargeType === "percent"
+      ? `${otherFeeName} (${bill.serviceChargeValue}%)`
+      : otherFeeName;
   for (const user of bill.users) {
     lines.push(
       user.displayName +
@@ -811,7 +902,7 @@ function billToText(bill: BillResponse): string {
     lines.push(`  Makan   : ${formatRupiah(user.foodTotal)}`);
     lines.push(`  Minum   : ${formatRupiah(user.drinkTotal)}`);
     if (user.subsidy > 0) lines.push(`  Subsidi minum : -${formatRupiah(user.subsidy)}`);
-    if (bill.taxPercent > 0) lines.push(`  Pajak (${bill.taxPercent}%) : +${formatRupiah(user.taxAmount)}`);
+    if (hasTax) lines.push(`  ${taxLabel} : +${formatRupiah(user.taxAmount)}`);
     if (bill.serviceChargeValue > 0) {
       lines.push(`  ${serviceLabel} : +${formatRupiah(user.serviceChargeAmount)}`);
     }

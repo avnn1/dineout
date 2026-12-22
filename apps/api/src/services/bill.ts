@@ -144,6 +144,8 @@ export function computeBill(
   taxPercent = 0,
   serviceChargeType: ServiceChargeType = "percent",
   serviceChargeValue = 0,
+  taxType: ServiceChargeType = "percent",
+  taxValue?: number,
 ): BillComputation {
   const index = buildIndex(prices);
   const subsidyMap = new Map(subsidies.map((s) => [s.userId, s]));
@@ -172,8 +174,15 @@ export function computeBill(
     return { userId: order.userId, foodTotal, drinkTotal };
   });
 
+  const subtotals = orderTotals.map((o) => o.foodTotal + o.drinkTotal);
+  const effectiveTaxValue = taxValue ?? taxPercent;
+  const fixedTaxes =
+    taxType === "fixed"
+      ? allocateServiceCharges(subtotals, "fixed", effectiveTaxValue)
+      : undefined;
+
   const serviceCharges = allocateServiceCharges(
-    orderTotals.map((o) => o.foodTotal + o.drinkTotal),
+    subtotals,
     serviceChargeType,
     serviceChargeValue,
   );
@@ -184,8 +193,9 @@ export function computeBill(
       foodTotal,
       drinkTotal,
       subsidy,
-      taxPercent,
+      taxType === "percent" ? effectiveTaxValue : 0,
       serviceCharges[idx] ?? 0,
+      fixedTaxes ? (fixedTaxes[idx] ?? 0) : undefined,
     );
 
     if (subsidy > drinkTotal) {

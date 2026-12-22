@@ -20,8 +20,10 @@ export const LIMITS = {
   price: 100_000_000,
   subsidy: 100_000_000,
   taxPercent: 100,
+  taxFixed: 100_000_000,
   serviceChargePercent: 100,
   serviceChargeFixed: 100_000_000,
+  serviceChargeLabel: 100,
 } as const;
 
 export const VOTE_STATUSES = ["open", "pending", "ordering", "closed"] as const;
@@ -96,7 +98,10 @@ export function resolveVoteWinner(
   return leaders.length === 1 ? leaders[0] : null;
 }
 
-export type ServiceChargeType = "percent" | "fixed";
+export type ChargeType = "percent" | "fixed";
+export type ServiceChargeType = ChargeType;
+
+export const DEFAULT_OTHER_FEE_LABEL = "Biaya lain-lain";
 
 export interface BillLine {
   foodTotal: number;
@@ -113,13 +118,14 @@ export interface BillLine {
 
 export const DEFAULT_DRINK_SUBSIDY = 10_000;
 
-/** Calculates per-member payable after deducting drink-only subsidy, optional tax %, and optional service charge amount. */
+/** Calculates per-member payable after deducting drink-only subsidy, optional tax, and optional other fee amount. */
 export function calculateBillLine(
   foodTotal: number,
   drinkTotal: number,
   drinkSubsidy = 0,
   taxPercent = 0,
   serviceChargeAmount = 0,
+  taxFixedAmount?: number,
 ): BillLine {
   const clamp = (n: number) => Math.max(0, Math.trunc(n || 0));
   const ft = clamp(foodTotal);
@@ -128,7 +134,10 @@ export function calculateBillLine(
   const sc = clamp(serviceChargeAmount);
   const taxPct = Math.min(LIMITS.taxPercent, Math.max(0, Number.isFinite(taxPercent) ? taxPercent : 0));
   const drinkPayable = Math.max(0, dt - ds);
-  const taxAmount = Math.round(((ft + dt) * taxPct) / 100);
+  const taxAmount =
+    taxFixedAmount !== undefined
+      ? clamp(taxFixedAmount)
+      : Math.round(((ft + dt) * taxPct) / 100);
   return {
     foodTotal: ft,
     drinkTotal: dt,
